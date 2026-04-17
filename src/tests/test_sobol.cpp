@@ -1,26 +1,105 @@
 #include "sobol/sobol.hpp"
 
-#include <cstdio>
-#include <cmath>
-#include <chrono>
-#include <vector>
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <numeric>
+#include <random>
+#include <thread>
+#include <type_traits>
+#include <vector>
 
 using namespace sobol;
 
-static int g_pass = 0, g_fail = 0;
+namespace tf {
 
-#define CHECK(cond, ...) do { \
-    if (!(cond)) { printf("  FAIL: "); printf(__VA_ARGS__); printf("\n"); ++g_fail; } \
-    else { ++g_pass; } \
-} while(0)
+    struct TestCase {
+        const char* category;
+        const char* name;
+        void (*fn)();
+    };
 
-static void test_joe_kuo_reference() {
-    printf("Test 1: Joe-Kuo reference (10 points, 3 dims)\n");
-    const double expected[][3] = {
-        {0.0, 0.0, 0.0}, {0.5, 0.5, 0.5}, {0.75, 0.25, 0.25},
-        {0.25, 0.75, 0.75}, {0.375, 0.375, 0.625}, {0.875, 0.875, 0.125},
-        {0.625, 0.125, 0.875}, {0.125, 0.625, 0.375},
+    inline std::vector<TestCase>& registry() {
+        static std::vector<TestCase> r;
+        return r;
+    }
+
+    struct Register {
+        Register(const char* c, const char* n, void (*f)()) {
+            registry().push_back({ c, n, f });
+        }
+    };
+
+    inline int& pass_count() { static int v = 0; return v; }
+    inline int& fail_count() { static int v = 0; return v; }
+    inline int& current_fails() { static int v = 0; return v; }
+
+} // namespace tf
+
+#define TEST(category, name)                                                 \
+    static void test_##name##_fn();                                          \
+    static tf::Register reg_##name(#category, #name, &test_##name##_fn);     \
+    static void test_##name##_fn()
+
+#define CHECK(cond, ...) do {                                                \
+    if (!(cond)) {                                                           \
+        std::printf("      [FAIL] " __VA_ARGS__);                            \
+        std::printf("\n");                                                   \
+        ++tf::fail_count(); ++tf::current_fails();                           \
+    } else {                                                                 \
+        ++tf::pass_count();                                                  \
+    }                                                                        \
+} while (0)
+
+#define CHECK_NEAR(a, b, tol, ...) do {                                      \
+    double _a = double(a), _b = double(b);                                   \
+    if (!(std::abs(_a - _b) < double(tol))) {                                \
+        std::printf("      [FAIL] " __VA_ARGS__);                            \
+        std::printf("  got=%.10g want=%.10g diff=%.3g tol=%.3g\n",           \
+                    _a, _b, _a - _b, double(tol));                           \
+        ++tf::fail_count(); ++tf::current_fails();                           \
+    } else {                                                                 \
+        ++tf::pass_count();                                                  \
+    }                                                                        \
+} while (0)
+
+
+
+
+static inline uint64_t fnv1a_update(uint64_t h, const void* p, std::size_t n) {
+    const auto* b = static_cast<const uint8_t*>(p);
+    for (std::size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ULL; }
+    return h;
+}
+inline constexpr uint64_t FNV_OFFSET = 14695981039346656037ULL;
+
+// one-sided Kolmogorov-Smirnov statistic vs Uniform[0,1]
+static double ks_stat(std::vector<float>& xs) {
+    std::sort(xs.begin(), xs.end());
+    double D = 0;
+    const std::size_t N = xs.size();
+    for (std::size_t i = 0; i < N; ++i) {
+        const double u = xs[i];
+        const double above = double(i + 1) / double(N) - u;
+        const double below = u - double(i) / double(N);
+        D = std::max(D, std::max(above, below));
+    }
+    return D;
+}
+
+
+
+TEST(correctness, joe_kuo_reference_first_10) {
+    const double expected[10][3] = {
+        {0.0,    0.0,    0.0},    {0.5,    0.5,    0.5},
+        {0.75,   0.25,   0.25},   {0.25,   0.75,   0.75},
+        {0.375,  0.375,  0.625},  {0.875,  0.875,  0.125},
+        {0.625,  0.125,  0.875},  {0.125,  0.625,  0.375},
         {0.1875, 0.3125, 0.9375}, {0.6875, 0.8125, 0.4375},
     };
     Generator<Scramble::None> gen(3);
@@ -28,54 +107,238 @@ static void test_joe_kuo_reference() {
     for (int i = 0; i < 10; ++i) {
         gen.next(pt.data());
         for (int d = 0; d < 3; ++d)
-            CHECK(std::abs(pt[d] - expected[i][d]) < 1e-6,
-                  "point %d dim %d: got %.8f expected %.8f", i, d+1, pt[d], expected[i][d]);
+            CHECK_NEAR(pt[d], expected[i][d], 1e-6, "i=%d d=%d", i, d + 1);
     }
 }
 
-static void test_streaming_vs_scalar() {
-    printf("Test 2: Streaming matches scalar random-access\n");
+TEST(correctness, streaming_matches_scalar_reference) {
     Generator<Scramble::None> gen(3);
     std::vector<float> pt(gen.padded_dims());
     for (uint32_t n = 0; n < 200; ++n) {
         gen.next(pt.data());
         for (uint32_t d = 0; d < 3; ++d)
-            CHECK(std::abs(pt[d] - scalar_sample(n, d)) < 1e-6,
-                  "n=%u d=%u: stream=%.8f scalar=%.8f", n, d, pt[d], scalar_sample(n, d));
+            CHECK_NEAR(pt[d], scalar_sample(n, d), 1e-6, "n=%u d=%u", n, d);
     }
 }
 
-static void test_simd_random_access() {
-    printf("Test 3: SIMD random-access matches scalar\n");
+TEST(correctness, simd_random_access_matches_scalar) {
     alignas(64) float buf[W];
+    const std::size_t check_dims = std::min<std::size_t>(W, 8);
     for (uint32_t n = 0; n < 100; ++n) {
         FloatV v = sample_raw(n, 0);
         v.copy_to(buf, stdx::element_aligned);
-        for (std::size_t j = 0; j < std::min(W, std::size_t(5)); ++j)
-            CHECK(std::abs(buf[j] - scalar_sample(n, static_cast<uint32_t>(j))) < 1e-6,
-                  "n=%u dim=%zu: simd=%.8f scalar=%.8f",
-                  n, j, buf[j], scalar_sample(n, static_cast<uint32_t>(j)));
+        for (std::size_t j = 0; j < check_dims; ++j)
+            CHECK_NEAR(buf[j], scalar_sample(n, uint32_t(j)), 1e-6,
+                "n=%u d=%zu", n, j);
     }
 }
 
-static void test_skip_to() {
-    printf("Test 4: skip_to matches sequential\n");
-    Generator<Scramble::None> gen1(16);
-    Generator<Scramble::None> gen2(16);
-    std::vector<float> pt1(gen1.padded_dims()), pt2(gen2.padded_dims());
-    for (uint32_t i = 0; i < 50; ++i) gen1.next(pt1.data());
-    gen2.skip_to(50);
+TEST(correctness, index_zero_is_origin_unscrambled) {
+    for (uint32_t D : {1u, 7u, uint32_t(W), uint32_t(W) + 1u,
+        2u * uint32_t(W), 500u}) {
+        Generator<Scramble::None> gen(D);
+        std::vector<float> pt(gen.padded_dims());
+        gen.next(pt.data());
+        for (uint32_t d = 0; d < D; ++d)
+            CHECK(pt[d] == 0.0f, "D=%u d=%u val=%.8f", D, d, pt[d]);
+    }
+}
+
+TEST(correctness, dim_boundary_variants) {
+    const std::vector<uint32_t> dims = {
+        1u, uint32_t(W) - 1u, uint32_t(W), uint32_t(W) + 1u,
+        2u * uint32_t(W), 2u * uint32_t(W) + 1u,
+    };
+    for (uint32_t D : dims) {
+        if (D == 0 || D > 1000u) continue;
+        Generator<Scramble::Owen> gen(D, 12345);
+        std::vector<float> pt(gen.padded_dims());
+        for (uint32_t i = 0; i < 256; ++i) {
+            gen.next(pt.data());
+            for (uint32_t d = 0; d < D; ++d)
+                CHECK(pt[d] >= 0.0f && pt[d] < 1.0f,
+                    "D=%u i=%u d=%u val=%.8f", D, i, d, pt[d]);
+        }
+    }
+}
+
+TEST(correctness, power_of_two_index_boundary) {
+    for (uint32_t k = 1; k <= 12; ++k) {
+        const uint32_t target = (1u << k) - 2u;
+        Generator<Scramble::None> gen(4);
+        gen.skip_to(target);
+        std::vector<float> p(gen.padded_dims());
+        for (uint32_t n = target; n < target + 4; ++n) {
+            gen.next(p.data());
+            for (uint32_t d = 0; d < 4; ++d)
+                CHECK_NEAR(p[d], scalar_sample(n, d), 1e-6,
+                    "around 2^%u n=%u d=%u", k, n, d);
+        }
+    }
+}
+
+TEST(correctness, skip_to_matches_sequential) {
+    Generator<Scramble::None> g1(16), g2(16);
+    std::vector<float> p1(g1.padded_dims()), p2(g2.padded_dims());
+    for (uint32_t i = 0; i < 50; ++i) g1.next(p1.data());
+    g2.skip_to(50);
     for (uint32_t i = 0; i < 20; ++i) {
-        gen1.next(pt1.data());
-        gen2.next(pt2.data());
+        g1.next(p1.data()); g2.next(p2.data());
         for (uint32_t d = 0; d < 16; ++d)
-            CHECK(std::abs(pt1[d] - pt2[d]) < 1e-7,
-                  "i=%u d=%u: seq=%.8f skip=%.8f", i+50, d, pt1[d], pt2[d]);
+            CHECK_NEAR(p1[d], p2[d], 1e-7, "i=%u d=%u", i + 50, d);
     }
 }
 
-static void test_owen_uniformity() {
-    printf("Test 5: Owen scrambling uniformity\n");
+TEST(correctness, skip_to_zero_equals_fresh) {
+    Generator<Scramble::None> gen(8);
+    std::vector<float> pt(gen.padded_dims());
+    for (uint32_t i = 0; i < 37; ++i) gen.next(pt.data());
+    gen.skip_to(0);
+    CHECK(gen.index() == 0u, "index after skip_to(0) = %u", gen.index());
+    gen.next(pt.data());
+    for (uint32_t d = 0; d < 8; ++d)
+        CHECK(pt[d] == 0.0f, "d=%u val=%.8f", d, pt[d]);
+}
+
+TEST(correctness, reset_reproduces_fresh_sequence) {
+    Generator<Scramble::Owen> g1(16, 99), g2(16, 99);
+    std::vector<float> a(g1.padded_dims()), b(g2.padded_dims());
+    for (uint32_t i = 0; i < 37; ++i) g1.next(a.data());
+    g1.reset();
+    CHECK(g1.index() == 0u, "index after reset = %u", g1.index());
+    for (uint32_t i = 0; i < 10; ++i) {
+        g1.next(a.data()); g2.next(b.data());
+        for (uint32_t d = 0; d < 16; ++d)
+            CHECK(a[d] == b[d], "post-reset i=%u d=%u a=%.8f b=%.8f",
+                i, d, a[d], b[d]);
+    }
+}
+
+TEST(correctness, batch_generate_matches_sequential) {
+    constexpr uint32_t N = 64, D = 16;
+    Generator<Scramble::Owen> g1(D, 42), g2(D, 42);
+    const std::size_t stride = g1.padded_dims();
+    std::vector<float> seq(stride), batch(N * stride);
+    g2.generate(N, batch.data());
+    for (uint32_t i = 0; i < N; ++i) {
+        g1.next(seq.data());
+        for (uint32_t d = 0; d < D; ++d)
+            CHECK(seq[d] == batch[i * stride + d],
+                "i=%u d=%u seq=%.8f batch=%.8f",
+                i, d, seq[d], batch[i * stride + d]);
+    }
+}
+
+TEST(reproducibility, modes_produce_distinct_sequences) {
+    constexpr uint32_t D = 8;
+    Generator<Scramble::None> g0(D);
+    Generator<Scramble::DigitalShift> g1(D, 12345);
+    Generator<Scramble::Owen> g2(D, 12345);
+    std::vector<float> p0(g0.padded_dims()), p1(g1.padded_dims()),
+        p2(g2.padded_dims());
+    g0.next(p0.data()); g1.next(p1.data()); g2.next(p2.data());
+    g0.next(p0.data()); g1.next(p1.data()); g2.next(p2.data());
+    int diff01 = 0, diff02 = 0, diff12 = 0;
+    for (uint32_t d = 0; d < D; ++d) {
+        if (std::abs(p0[d] - p1[d]) > 1e-6) ++diff01;
+        if (std::abs(p0[d] - p2[d]) > 1e-6) ++diff02;
+        if (std::abs(p1[d] - p2[d]) > 1e-6) ++diff12;
+    }
+    CHECK(diff01 >= int(D) / 2, "None vs DigitalShift: %d/%u dims differ", diff01, D);
+    CHECK(diff02 >= int(D) / 2, "None vs Owen: %d/%u dims differ", diff02, D);
+    CHECK(diff12 >= int(D) / 2, "DigitalShift vs Owen: %d/%u dims differ", diff12, D);
+}
+
+TEST(reproducibility, owen_seeds_produce_distinct_sequences) {
+    Generator<Scramble::Owen> g1(8, 100), g2(8, 200);
+    std::vector<float> p1(g1.padded_dims()), p2(g2.padded_dims());
+    g1.next(p1.data()); g2.next(p2.data());
+    g1.next(p1.data()); g2.next(p2.data());
+    bool any_diff = false;
+    for (uint32_t d = 0; d < 8; ++d)
+        if (std::abs(p1[d] - p2[d]) > 1e-7) { any_diff = true; break; }
+    CHECK(any_diff, "seeds 100 vs 200 produce identical output");
+}
+
+TEST(reproducibility, owen_streaming_matches_random_access) {
+    Generator<Scramble::Owen> gen(uint32_t(W), 42);
+    std::vector<float> pt(gen.padded_dims());
+    alignas(64) float ra[W];
+    for (uint32_t n = 0; n < 100; ++n) {
+        gen.next(pt.data());
+        FloatV v = sample_owen(n, 0, 42);
+        v.copy_to(ra, stdx::element_aligned);
+        for (std::size_t d = 0; d < W; ++d)
+            CHECK_NEAR(pt[d], ra[d], 1e-6, "n=%u d=%zu", n, d);
+    }
+}
+
+namespace golden {
+    constexpr uint32_t D = 32;
+    constexpr uint32_t N = 1u << 14;
+}
+
+TEST(reproducibility, golden_hash_scramble_none) {
+    Generator<Scramble::None> gen(golden::D);
+    std::vector<float> pt(gen.padded_dims());
+    uint64_t h = FNV_OFFSET;
+    for (uint32_t i = 0; i < golden::N; ++i) {
+        gen.next(pt.data());
+        h = fnv1a_update(h, pt.data(), golden::D * sizeof(float));
+    }
+    constexpr uint64_t EXPECTED = 0;  // TODO: pin after first run
+    if (EXPECTED == 0) {
+        std::printf("      [info] golden_hash_none = 0x%016llx   <-- pin this\n",
+            (unsigned long long)h);
+        std::printf("      [warn] test is informational until EXPECTED is pinned\n");
+    }
+    else {
+        CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
+            (unsigned long long)h, (unsigned long long)EXPECTED);
+    }
+}
+
+TEST(reproducibility, golden_hash_scramble_owen) {
+    Generator<Scramble::Owen> gen(golden::D, 0xC0FFEE);
+    std::vector<float> pt(gen.padded_dims());
+    uint64_t h = FNV_OFFSET;
+    for (uint32_t i = 0; i < golden::N; ++i) {
+        gen.next(pt.data());
+        h = fnv1a_update(h, pt.data(), golden::D * sizeof(float));
+    }
+    constexpr uint64_t EXPECTED = 0;  // TODO: pin after first run
+    if (EXPECTED == 0) {
+        std::printf("      [info] golden_hash_owen = 0x%016llx   <-- pin this\n",
+            (unsigned long long)h);
+        std::printf("      [warn] test is informational until EXPECTED is pinned\n");
+    }
+    else {
+        CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
+            (unsigned long long)h, (unsigned long long)EXPECTED);
+    }
+}
+
+TEST(reproducibility, golden_hash_scramble_digital_shift) {
+    Generator<Scramble::DigitalShift> gen(golden::D, 0xC0FFEE);
+    std::vector<float> pt(gen.padded_dims());
+    uint64_t h = FNV_OFFSET;
+    for (uint32_t i = 0; i < golden::N; ++i) {
+        gen.next(pt.data());
+        h = fnv1a_update(h, pt.data(), golden::D * sizeof(float));
+    }
+    constexpr uint64_t EXPECTED = 0;  // TODO: pin after first run
+    if (EXPECTED == 0) {
+        std::printf("      [info] golden_hash_ds = 0x%016llx   <-- pin this\n",
+            (unsigned long long)h);
+        std::printf("      [warn] test is informational until EXPECTED is pinned\n");
+    }
+    else {
+        CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
+            (unsigned long long)h, (unsigned long long)EXPECTED);
+    }
+}
+
+TEST(statistics, owen_uniformity_range_and_mean) {
     constexpr uint32_t N = 1u << 14;
     Generator<Scramble::Owen> gen(8, 42);
     std::vector<float> pt(gen.padded_dims());
@@ -85,28 +348,14 @@ static void test_owen_uniformity() {
         for (uint32_t d = 0; d < 8; ++d) {
             sum[d] += pt[d];
             CHECK(pt[d] >= 0.0f && pt[d] < 1.0f,
-                  "i=%u d=%u: val=%.8f out of range", i, d, pt[d]);
+                "i=%u d=%u val=%.8f", i, d, pt[d]);
         }
     }
     for (uint32_t d = 0; d < 8; ++d)
-        CHECK(std::abs(sum[d] / N - 0.5) < 0.01,
-              "dim %u: mean=%.6f", d, sum[d] / N);
+        CHECK_NEAR(sum[d] / N, 0.5, 0.01, "dim %u mean", d);
 }
 
-static void test_owen_seed_independence() {
-    printf("Test 6: Different seeds produce different sequences\n");
-    Generator<Scramble::Owen> gen1(8, 100), gen2(8, 200);
-    std::vector<float> pt1(gen1.padded_dims()), pt2(gen2.padded_dims());
-    gen1.next(pt1.data()); gen2.next(pt2.data()); // skip index 0
-    gen1.next(pt1.data()); gen2.next(pt2.data());
-    bool differ = false;
-    for (uint32_t d = 0; d < 8; ++d)
-        if (std::abs(pt1[d] - pt2[d]) > 1e-7) differ = true;
-    CHECK(differ, "seed 100 vs 200 should differ at index 1");
-}
-
-static void test_digital_shift_uniformity() {
-    printf("Test 7: Digital shift uniformity\n");
+TEST(statistics, digital_shift_uniformity_mean) {
     constexpr uint32_t N = 1u << 14;
     Generator<Scramble::DigitalShift> gen(8, 77);
     std::vector<float> pt(gen.padded_dims());
@@ -116,96 +365,203 @@ static void test_digital_shift_uniformity() {
         for (uint32_t d = 0; d < 8; ++d) sum[d] += pt[d];
     }
     for (uint32_t d = 0; d < 8; ++d)
-        CHECK(std::abs(sum[d] / N - 0.5) < 0.01, "dim %u: mean=%.6f", d, sum[d] / N);
+        CHECK_NEAR(sum[d] / N, 0.5, 0.01, "dim %u mean", d);
 }
 
-static void test_1000_dims() {
-    printf("Test 8: 1000 dimensions, range [0,1)\n");
+TEST(statistics, kolmogorov_smirnov_marginals) {
+    constexpr uint32_t N = 1u << 14, D = 16;
+    Generator<Scramble::Owen> gen(D, 42);
+    std::vector<float> pt(gen.padded_dims());
+    std::vector<std::vector<float>> cols(D);
+    for (auto& c : cols) c.reserve(N);
+    for (uint32_t i = 0; i < N; ++i) {
+        gen.next(pt.data());
+        for (uint32_t d = 0; d < D; ++d) cols[d].push_back(pt[d]);
+    }
+    double worst = 0;
+    for (uint32_t d = 0; d < D; ++d) {
+        double k = ks_stat(cols[d]);
+        worst = std::max(worst, k);
+        CHECK(k < 0.005, "dim %u KS=%.5f", d, k);
+    }
+    std::printf("      [info] worst marginal KS over %u dims = %.6f "
+        "(MC 99%% crit ~ %.4f)\n",
+        D, worst, 1.628 / std::sqrt(double(N)));
+}
+
+TEST(statistics, projection_2d_stratification) {
+    constexpr uint32_t k = 16;
+    constexpr uint32_t N = k * k * 64;
+    const double expected_count = double(N) / double(k * k);
+    Generator<Scramble::Owen> gen(32, 7);
+    std::vector<float> pt(gen.padded_dims());
+    const std::pair<uint32_t, uint32_t> pairs[] = {
+        {0, 1}, {2, 3}, {0, 10}, {5, 25}, {15, 30}
+    };
+    std::vector<std::vector<uint32_t>> bins(5, std::vector<uint32_t>(k * k, 0));
+    for (uint32_t i = 0; i < N; ++i) {
+        gen.next(pt.data());
+        for (std::size_t p = 0; p < 5; ++p) {
+            const uint32_t bx = std::min(uint32_t(pt[pairs[p].first] * k), k - 1);
+            const uint32_t by = std::min(uint32_t(pt[pairs[p].second] * k), k - 1);
+            ++bins[p][bx * k + by];
+        }
+    }
+    for (std::size_t p = 0; p < 5; ++p) {
+        const uint32_t mn = *std::min_element(bins[p].begin(), bins[p].end());
+        const uint32_t mx = *std::max_element(bins[p].begin(), bins[p].end());
+        const double dev = std::max(double(mx) - expected_count,
+            expected_count - double(mn)) / expected_count;
+        CHECK(dev < 0.25,
+            "pair (%u,%u) min=%u max=%u exp=%.1f dev=%.1f%%",
+            pairs[p].first, pairs[p].second, mn, mx, expected_count, dev * 100);
+    }
+}
+
+TEST(statistics, qmc_convergence_product_integrand) {
+    constexpr uint32_t D = 4;
+    constexpr double exact = 1.0 / 16.0;
+    constexpr uint32_t N = 1u << 16;
+    Generator<Scramble::Owen> gen(D, 2024);
+    std::vector<float> pt(gen.padded_dims());
+    double sum = 0;
+    for (uint32_t i = 0; i < N; ++i) {
+        gen.next(pt.data());
+        double p = 1.0;
+        for (uint32_t d = 0; d < D; ++d) p *= pt[d];
+        sum += p;
+    }
+    const double est = sum / N;
+    const double err = std::abs(est - exact);
+    // MC 1-sigma at N=2^16 for this integrand is ~3.6e-4; Owen-Sobol should beat 1e-3 comfortably.
+    CHECK(err < 1e-3, "err=%.3e est=%.8f exact=%.8f", err, est, exact);
+    std::printf("      [info] int(prod x_i) D=%u N=%u err=%.3e "
+        "(MC 1-sigma ~3.6e-4)\n", D, N, err);
+}
+
+template <Scramble S>
+static double rmse_product_integrand(uint32_t D, uint32_t N, uint32_t M,
+    double exact) {
+    double sse = 0;
+    for (uint32_t s = 0; s < M; ++s) {
+        Generator<S> gen(D, s + 1);
+        std::vector<float> pt(gen.padded_dims());
+        double sum = 0;
+        for (uint32_t i = 0; i < N; ++i) {
+            gen.next(pt.data());
+            double p = 1.0;
+            for (uint32_t d = 0; d < D; ++d) p *= pt[d];
+            sum += p;
+        }
+        const double err = sum / N - exact;
+        sse += err * err;
+    }
+    return std::sqrt(sse / M);
+}
+
+TEST(statistics, qmc_rmse_improves_superlinearly_with_N) {
+    constexpr uint32_t D = 2, M = 16;
+    constexpr double exact = 0.25;
+    const double r_small = rmse_product_integrand<Scramble::Owen>(D, 1u << 10, M, exact);
+    const double r_large = rmse_product_integrand<Scramble::Owen>(D, 1u << 14, M, exact);
+    const double speedup = r_small / r_large;
+    CHECK(speedup >= 8.0,
+        "RMSE ratio N=1024 -> N=16384 = %.2fx (MC baseline 4x)", speedup);
+    std::printf("      [info] RMSE(N=1024) = %.3e, RMSE(N=16384) = %.3e, "
+        "speedup = %.2fx\n", r_small, r_large, speedup);
+}
+
+TEST(statistics, owen_competitive_with_digital_shift) {
+    // On smooth integrands Owen should be no worse than digital shift.
+    constexpr uint32_t D = 4, N = 1u << 12, M = 32;
+    constexpr double exact = 1.0 / 16.0;
+    const double r_owen =
+        rmse_product_integrand<Scramble::Owen>(D, N, M, exact);
+    const double r_ds =
+        rmse_product_integrand<Scramble::DigitalShift>(D, N, M, exact);
+    std::printf("      [info] RMSE over %u seeds: Owen=%.3e DS=%.3e "
+        "ratio=%.2fx\n", M, r_owen, r_ds, r_ds / r_owen);
+    // Slack factor of 1.5 since neither mode dominates on every integrand.
+    CHECK(r_owen <= r_ds * 1.5, "Owen RMSE lagging DS on smooth integrand");
+}
+
+TEST(statistics, high_dimensional_range_check) {
     Generator<Scramble::Owen> gen(1000, 12345);
     std::vector<float> pt(gen.padded_dims());
     for (uint32_t i = 0; i < 1024; ++i) {
         gen.next(pt.data());
         for (uint32_t d = 0; d < 1000; ++d)
             CHECK(pt[d] >= 0.0f && pt[d] < 1.0f,
-                  "i=%u d=%u: val=%.8f", i, d, pt[d]);
+                "i=%u d=%u val=%.8f", i, d, pt[d]);
     }
 }
 
-static void test_batch_matches_sequential() {
-    printf("Test 9: batch generate matches sequential\n");
-    constexpr uint32_t N = 64, D = 16;
-    Generator<Scramble::Owen> gen1(D, 42), gen2(D, 42);
-    std::size_t stride = gen1.padded_dims();
-    std::vector<float> seq(stride), batch(N * stride);
-    gen2.generate(N, batch.data());
-    for (uint32_t i = 0; i < N; ++i) {
-        gen1.next(seq.data());
-        for (uint32_t d = 0; d < D; ++d)
-            CHECK(std::abs(seq[d] - batch[i * stride + d]) < 1e-7,
-                  "i=%u d=%u", i, d);
+TEST(concurrency, free_functions_deterministic_under_parallelism) {
+    constexpr uint32_t N = 4096;
+    constexpr uint32_t seed = 0xBEEF;
+
+    std::vector<float> ref(N);
+    {
+        alignas(64) float tmp[W];
+        for (uint32_t i = 0; i < N; ++i) {
+            FloatV v = sample_owen(i, 0, seed);
+            v.copy_to(tmp, stdx::element_aligned);
+            ref[i] = tmp[0];
+        }
     }
-}
 
-static void test_owen_random_access_matches_streaming() {
-    printf("Test 10: Owen streaming matches Owen random-access\n");
-    Generator<Scramble::Owen> gen(static_cast<uint32_t>(W), 42);
-    std::vector<float> pt(gen.padded_dims());
-    alignas(64) float ra[W];
-    for (uint32_t n = 0; n < 100; ++n) {
-        gen.next(pt.data());
-        FloatV v = sample_owen(n, 0, 42);
-        v.copy_to(ra, stdx::element_aligned);
-        for (std::size_t d = 0; d < W; ++d)
-            CHECK(std::abs(pt[d] - ra[d]) < 1e-6,
-                  "n=%u d=%zu: stream=%.8f ra=%.8f", n, d, pt[d], ra[d]);
+    std::vector<float> par(N);
+    std::atomic<uint32_t> counter{ 0 };
+    const unsigned nt = std::max(2u, std::thread::hardware_concurrency());
+    std::vector<std::thread> threads;
+    threads.reserve(nt);
+    for (unsigned t = 0; t < nt; ++t) {
+        threads.emplace_back([&]() {
+            alignas(64) float local[W];
+            for (;;) {
+                const uint32_t i = counter.fetch_add(1, std::memory_order_relaxed);
+                if (i >= N) return;
+                FloatV v = sample_owen(i, 0, seed);
+                v.copy_to(local, stdx::element_aligned);
+                par[i] = local[0];
+            }
+            });
     }
+    for (auto& t : threads) t.join();
+    for (uint32_t i = 0; i < N; ++i)
+        CHECK(ref[i] == par[i], "i=%u ref=%.8f par=%.8f", i, ref[i], par[i]);
 }
 
-template <Scramble Mode>
-static double bench_one(const char* label, uint32_t dims, uint32_t n_points) {
-    Generator<Mode> gen(dims, Mode == Scramble::None ? 0u : 42u);
-    std::vector<float> pt(gen.padded_dims());
-    // warm up
-    for (uint32_t i = 0; i < 1024; ++i) gen.next(pt.data());
-    gen.reset();
 
-    auto t0 = std::chrono::high_resolution_clock::now();
-    for (uint32_t i = 0; i < n_points; ++i) gen.next(pt.data());
-    auto t1 = std::chrono::high_resolution_clock::now();
+int main(int argc, char** argv) {
+    const char* filter = nullptr;
+    for (int i = 1; i < argc; ++i)
+        if (std::strncmp(argv[i], "--filter=", 9) == 0) filter = argv[i] + 9;
 
-    double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-    double msamples = double(n_points) * dims / (ms * 1000.0);
-    printf("  %-14s %7.1f ms  %8.1f Msamples/s  (%u pts x %u dims)\n",
-           label, ms, msamples, n_points, dims);
-    return msamples;
-}
+    std::printf("Sobol test suite  (SIMD width W = %zu, %zu tests registered)\n\n",
+        W, tf::registry().size());
 
-static void bench_throughput() {
-    printf("\nBenchmark: throughput (SIMD width = %zu)\n", W);
-    constexpr uint32_t N = 1u << 17;
-    bench_one<Scramble::None>("None:", 252, N);
-    bench_one<Scramble::DigitalShift>("DigitalShift:", 252, N);
-    bench_one<Scramble::Owen>("Owen:", 252, N);
-
-    printf("\n  1000 dimensions:\n");
-    constexpr uint32_t N2 = 1u << 15;
-    bench_one<Scramble::None>("None:", 1000, N2);
-    bench_one<Scramble::Owen>("Owen:", 1000, N2);
-}
-
-int main() {
-    printf("Sobol Generator Tests (W = %zu)\n\n", W);
-    test_joe_kuo_reference();
-    test_streaming_vs_scalar();
-    test_simd_random_access();
-    test_skip_to();
-    test_owen_uniformity();
-    test_owen_seed_independence();
-    test_digital_shift_uniformity();
-    test_1000_dims();
-    test_batch_matches_sequential();
-    test_owen_random_access_matches_streaming();
-    bench_throughput();
-    printf("\n%d passed, %d failed\n", g_pass, g_fail);
-    return g_fail > 0 ? 1 : 0;
+    const char* current_cat = "";
+    int tests_run = 0, tests_failed = 0;
+    for (const auto& tc : tf::registry()) {
+        if (filter && std::strcmp(tc.category, filter) != 0) continue;
+        if (std::strcmp(current_cat, tc.category) != 0) {
+            current_cat = tc.category;
+            std::printf("[%s]\n", tc.category);
+        }
+        tf::current_fails() = 0;
+        const auto t0 = std::chrono::steady_clock::now();
+        tc.fn();
+        const auto t1 = std::chrono::steady_clock::now();
+        const double ms =
+            std::chrono::duration<double, std::milli>(t1 - t0).count();
+        const char* verdict = tf::current_fails() > 0 ? "FAIL" : "ok";
+        std::printf("  %-54s %-4s  (%6.1f ms)\n", tc.name, verdict, ms);
+        ++tests_run;
+        if (tf::current_fails() > 0) ++tests_failed;
+    }
+    std::printf("\nSummary: %d tests run, %d failed  |  "
+        "%d assertions passed, %d failed\n",
+        tests_run, tests_failed, tf::pass_count(), tf::fail_count());
+    return tests_failed > 0 ? 1 : 0;
 }

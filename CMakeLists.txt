@@ -16,3 +16,11 @@ target_include_directories(simd_mc_sobol INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/s
 add_executable(test_sobol src/tests/test_sobol.cpp)
 target_link_libraries(test_sobol PRIVATE simd_mc_sobol)
 target_link_options(test_sobol PRIVATE -fopenmp)
+
+
+add_executable(bench_sobol benchmarks/bench_sobol.cpp)
+target_link_libraries(bench_sobol PRIVATE simd_mc_sobol)
+target_compile_options(bench_sobol PRIVATE -DNDEBUG)
+
+enable_testing()
+add_test(NAME sobol_tests COMMAND test_sobol)
