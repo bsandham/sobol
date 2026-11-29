@@ -1,0 +1,51 @@
+site_name: simd_mc_sobol
+site_description: SIMD-accelerated Sobol sequence generator for C++23
+site_url: https://bsandham.github.io/sobol/
+repo_url: https://github.com/bsandham/sobol
+repo_name: bsandham/sobol
+edit_uri: edit/main/docs/
+docs_dir: docs
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - content.action.edit
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+nav:
+  - Home: index.md
+  - Tutorials:
+      - Getting started: tutorials/getting-started.md
+  - How-to:
+      - Regenerate direction numbers: how-to/regenerate-direction-numbers.md
+      - Run the benchmarks: how-to/run-benchmarks.md
+  - Reference:
+      - API reference (Mr.Docs): api/index.html
+  - Explanation:
+      - How the generator works: explanation/design.md
+
+markdown_extensions:
+  - admonition
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.inlinehilite
+
+exclude_docs: |
+  mrdocs.yml

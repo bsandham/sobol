@@ -1,0 +1,11 @@
+build/
+site/
+.cache/
+docs/api/
+
+# local IDE / tool state
+CMakeSettings.json
+compile_commands.json
+
+# bazel output trees (the lock file is kept)
+bazel-*

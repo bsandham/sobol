@@ -1,0 +1,54 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install ProperDocs + Material
+        run: pip install properdocs properdocs-theme-mkdocs mkdocs-material
+
+      - name: Install Mr.Docs
+        run: |
+          curl -sSL -o mrdocs.tar.xz \
+            https://github.com/cppalliance/mrdocs/releases/download/2026.11.10/MrDocs-2026.11.10-Linux.tar.xz
+          tar xf mrdocs.tar.xz
+          echo "$PWD/$(ls -d MrDocs-*-Linux)/bin" >> "$GITHUB_PATH"
+
+      - name: Build docs
+        run: scripts/build-docs.sh
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

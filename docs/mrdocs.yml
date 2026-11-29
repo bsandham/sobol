@@ -1,0 +1,10 @@
+# Mr.Docs configuration — https://mrdocs.com/docs/mrdocs/develop/configuration/
+# scripts/build-docs.sh (and the Docs workflow) run:
+#   mrdocs --config=docs/mrdocs.yml
+# Relative paths resolve against this file's directory, so `output: api` is docs/api.
+source-root: ..
+compilation-database: ../CMakeLists.txt
+output: api
+include-symbols:
+  - 'sobol::**'
+warn-if-undocumented: false
