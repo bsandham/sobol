@@ -1,0 +1,4 @@
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/simd_mc_sobolTargets.cmake")
+check_required_components(simd_mc_sobol)

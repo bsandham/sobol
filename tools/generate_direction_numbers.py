@@ -122,9 +122,9 @@ alignas(64) inline constexpr uint32_t DIRECTIONS_T[{BITS}][{padded_dims}] = {{
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('--dims', type=int, default=1000)
-    p.add_argument('--simd-width', type=int, default=8, help='AVX2=8, AVX-512=16')
+    p.add_argument('--simd-width', type=int, default=16, help='AVX2=8, AVX-512=16')
     p.add_argument('--input', default='tools/new-joe-kuo-6.21201')
-    p.add_argument('--output', default='src/sobol/sobol_direction_numbers.hpp')
+    p.add_argument('--output', default='src/sobol/direction_numbers.hpp')
     args = p.parse_args()
     entries = parse_joe_kuo_file(args.input)
     generate_header(entries, args.dims, args.simd_width, args.output)

@@ -1,0 +1,70 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "linux-gcc14-release",
+      "displayName": "Linux GCC 14 Release",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux-gcc14-release",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "/usr/bin/g++-14",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "/usr/bin/ccache"
+      }
+    },
+    {
+      "name": "linux-gcc14-debug",
+      "displayName": "Linux GCC 14 Debug",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux-gcc14-debug",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "/usr/bin/g++-14",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "/usr/bin/ccache"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "linux-gcc14-release",
+      "configurePreset": "linux-gcc14-release",
+      "jobs": 4
+    },
+    {
+      "name": "linux-gcc14-debug",
+      "configurePreset": "linux-gcc14-debug",
+      "jobs": 4
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "linux-gcc14-release",
+      "configurePreset": "linux-gcc14-release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 1,
+        "timeout": 180
+      }
+    },
+    {
+      "name": "linux-gcc14-debug",
+      "configurePreset": "linux-gcc14-debug",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 1,
+        "timeout": 180
+      }
+    }
+  ]
+}
