@@ -29,17 +29,26 @@ Notes on reading the numbers:
 
 ## Compiler Explorer
 
-Before profiling anything, it is worth confirming that the scramble really is vector code. The
-[Compiler Explorer playground](https://godbolt.org/z/WT5x57465) isolates the per-point work
-(`state ^= dir`, Owen scramble, `uint32` → `float`) in one `next_chunk` function and compiles it
-for three ISAs:
+Before profiling anything, confirm the compiler emitted vector code. Two Compiler Explorer pages
+hold the per-dimension work of a step — XOR the direction-number word, shift the top 23 bits into a
+mantissa, subtract 1 — as a plain loop, one function per page and no `main`, so the assembly pane
+shows nothing else:
 
-| `-march` | `W` | Instructions in `next_chunk` | Calls |
+| Page | Toolchain | Assembly shown | Vectorizer output |
 |---|---|---|---|
-| `x86-64` (SSE2) | 4 | 136 | 0 |
-| `haswell` (AVX2) | 8 | 91 | 0 |
-| `znver4` (AVX-512) | 16 | 69 | 0 |
+| [AVX2](https://godbolt.org/z/9EhTGnaKd) | GCC 14.2, `-march=haswell`, `-fopt-info-vec-optimized` | 12 instructions, 8 dimensions | `loop vectorized using 32 byte vectors` |
+| [AVX-512](https://godbolt.org/z/xh3nc55KM) | Clang 18.1, `-march=znver4`, `-Rpass=loop-vectorize` | 10 instructions, 16 dimensions | `vectorized loop (vectorization width: 16)` |
 
-No scalar fallback and no calls at any width, and the AVX-512 build collapses the bit reversal
-into `vpternlogd`. That is the shape to look for in your own profile: if the scramble shows up as
-a call, it did not inline.
+That is 1.5 instructions per dimension at AVX2 and 0.6 at AVX-512, with no call and no scalar
+fallback. `Scramble::Owen` adds the scramble kernel on top: 39 instructions per chunk of `W`
+dimensions at AVX2, 21 at AVX-512 — still straight-line and call-free, which is why switching
+scramble mode changes throughput but not the shape of the loop.
+
+To reproduce locally, including the full optimisation record:
+
+```bash
+g++-14 -std=c++23 -O3 -march=native -fopt-info-vec-all -fsave-optimization-record -c step.cpp
+clang++-18 -std=c++23 -O2 -march=native -Rpass=loop-vectorize -Rpass-analysis=loop-vectorize -c step.cpp
+```
+
+where `step.cpp` is the file behind either page.

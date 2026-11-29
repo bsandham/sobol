@@ -39,7 +39,7 @@ Requires GCC 14 or Clang 18 (C++23 + `<experimental/simd>`), CMake ≥ 3.25.
 | Tutorial | [Getting started](https://bsandham.github.io/sobol/tutorials/getting-started/) |
 | API reference | [bsandham.github.io/sobol/api](https://bsandham.github.io/sobol/api/) (Mr.Docs on the real AST) |
 | How the generator works | [Design notes](https://bsandham.github.io/sobol/explanation/design/) |
-| [Compiler Explorer](https://godbolt.org/z/WT5x57465) | the per-point Owen scramble in assembly — one vector body, zero calls, 136/91/69 instructions at W = 4/8/16 |
+| [Compiler Explorer](https://godbolt.org/z/9EhTGnaKd) | the step in 12 instructions at AVX2 — [AVX-512](https://godbolt.org/z/xh3nc55KM) in 10 — each page is one function, no calls, with the vectorizer's own report (`-fopt-info` / `-Rpass`) |
 
 Docs are built from [`docs/`](docs/) with [ProperDocs](https://properdocs.org/) + Material and
 deployed to GitHub Pages by [`docs.yml`](.github/workflows/docs.yml).
