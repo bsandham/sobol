@@ -39,7 +39,7 @@ Requires GCC 14 or Clang 18 (C++23 + `<experimental/simd>`), CMake ≥ 3.25.
 | Tutorial | [Getting started](https://bsandham.github.io/sobol/tutorials/getting-started/) |
 | API reference | [bsandham.github.io/sobol/api](https://bsandham.github.io/sobol/api/) (Mr.Docs on the real AST) |
 | How the generator works | [Design notes](https://bsandham.github.io/sobol/explanation/design/) |
-| [Compiler Explorer](https://godbolt.org/z/zE8daTxo5) | the step in 12 instructions at AVX2 — [AVX-512](https://godbolt.org/z/d331GK19j) in 8 — each page is one function, no calls, with the vectorizer's own report (`-fopt-info` / `-Rpass`) |
+| [Compiler Explorer](https://godbolt.org/z/zE8daTxo5) | the plain step in 12 instructions (AVX2) / 8 (AVX-512), and the [Owen hash kernel](https://godbolt.org/z/hb44Gh15s) in 11 — one function per page, no calls, with the compiler's own report |
 
 Docs are built from [`docs/`](docs/) with [ProperDocs](https://properdocs.org/) + Material and
 deployed to GitHub Pages by [`docs.yml`](.github/workflows/docs.yml).

@@ -38,9 +38,12 @@ shows nothing else:
 |---|---|---|---|
 | [AVX2](https://godbolt.org/z/zE8daTxo5) | GCC 14.2, `-march=haswell`, `-fopt-info-vec-optimized` | 12 instructions, 8 dimensions | `loop vectorized using 32 byte vectors` |
 | [AVX-512](https://godbolt.org/z/d331GK19j) | Clang 18.1, `-march=znver4`, `-Rpass=loop-vectorize` | 8 instructions, 16 dimensions | `vectorized loop (vectorization width: 16)` |
+| [Owen hash kernel](https://godbolt.org/z/hb44Gh15s) | Clang 18.1, `-march=znver4` (explicit SIMD) | 11 instructions, 16 dimensions | nothing to vectorize: `vpmulld`/`vpxord` already word-wide |
 
 That is 1.5 instructions per dimension at AVX2 and 0.5 at AVX-512, with no call and no scalar
-fallback. `Scramble::Owen` adds the scramble kernel on top: 39 instructions per chunk of `W`
+fallback. The third page is the part the default `Scramble::Owen` mode adds on top: one
+`lk_hash` per dimension — four `vpmulld`, three `vpxord`, `vpaddd`, `vpsrld`, `vpord` for 16
+dimensions, i.e. ~0.7 instructions per dimension. `Scramble::Owen` adds the scramble kernel on top: 39 instructions per chunk of `W`
 dimensions at AVX2, 21 at AVX-512 — still straight-line and call-free, which is why switching
 scramble mode changes throughput but not the shape of the loop.
 
