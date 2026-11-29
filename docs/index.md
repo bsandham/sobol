@@ -27,7 +27,7 @@ gen.generate(N, pts.data());
 | [How the generator works](explanation/design.md) | direction numbers, Gray-code stepping, scrambling, determinism |
 | [Regenerate direction numbers](how-to/regenerate-direction-numbers.md) | reproduce `direction_numbers.hpp` byte for byte |
 | [Run the benchmarks](how-to/run-benchmarks.md) | throughput vs. scramble mode and dimension count |
-| [Compiler Explorer](https://godbolt.org/z/9EhTGnaKd) | one Sobol step in 12 instructions (AVX2) or 10 (AVX-512), with the vectorizer report that proves it |
+| [Compiler Explorer](https://godbolt.org/z/zE8daTxo5) | one Sobol step in 12 instructions (AVX2) or 8 (AVX-512), with the vectorizer report that proves it |
 
 ## Help and contributing
 
