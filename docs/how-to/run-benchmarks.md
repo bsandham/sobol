@@ -29,7 +29,17 @@ Notes on reading the numbers:
 
 ## Compiler Explorer
 
-To read the core primitives (bit reversal, Laine–Karras hashing, `uint32` → `float`) next to their
-disassembly without cloning anything, open the
-[Compiler Explorer playground](https://godbolt.org/z/5f491sGrb): it asserts the first points against
-the values this library produces.
+Before profiling anything, it is worth confirming that the scramble really is vector code. The
+[Compiler Explorer playground](https://godbolt.org/z/WT5x57465) isolates the per-point work
+(`state ^= dir`, Owen scramble, `uint32` → `float`) in one `next_chunk` function and compiles it
+for three ISAs:
+
+| `-march` | `W` | Instructions in `next_chunk` | Calls |
+|---|---|---|---|
+| `x86-64` (SSE2) | 4 | 136 | 0 |
+| `haswell` (AVX2) | 8 | 91 | 0 |
+| `znver4` (AVX-512) | 16 | 69 | 0 |
+
+No scalar fallback and no calls at any width, and the AVX-512 build collapses the bit reversal
+into `vpternlogd`. That is the shape to look for in your own profile: if the scramble shows up as
+a call, it did not inline.

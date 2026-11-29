@@ -27,7 +27,7 @@ gen.generate(N, pts.data());
 | [How the generator works](explanation/design.md) | direction numbers, Gray-code stepping, scrambling, determinism |
 | [Regenerate direction numbers](how-to/regenerate-direction-numbers.md) | reproduce `direction_numbers.hpp` byte for byte |
 | [Run the benchmarks](how-to/run-benchmarks.md) | throughput vs. scramble mode and dimension count |
-| [Compiler Explorer](https://godbolt.org/z/5f491sGrb) | the scramble primitives plus assertions on the first points — no clone needed |
+| [Compiler Explorer](https://godbolt.org/z/WT5x57465) | the per-point Owen scramble in assembly: one vector body, no calls, and where the width pays off |
 
 ## Help and contributing
 
