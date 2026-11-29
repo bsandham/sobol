@@ -286,16 +286,9 @@ TEST(reproducibility, golden_hash_scramble_none) {
         gen.next(pt.data());
         h = fnv1a_update(h, pt.data(), golden::D * sizeof(float));
     }
-    constexpr uint64_t EXPECTED = 0;  // TODO: pin after first run
-    if (EXPECTED == 0) {
-        std::printf("      [info] golden_hash_none = 0x%016llx   <-- pin this\n",
-            (unsigned long long)h);
-        std::printf("      [warn] test is informational until EXPECTED is pinned\n");
-    }
-    else {
-        CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
-            (unsigned long long)h, (unsigned long long)EXPECTED);
-    }
+    constexpr uint64_t EXPECTED = 0x87cf3d075d732849;  // pinned from a W=4 build; W-independent
+    CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
+        (unsigned long long)h, (unsigned long long)EXPECTED);
 }
 
 TEST(reproducibility, golden_hash_scramble_owen) {
@@ -306,16 +299,9 @@ TEST(reproducibility, golden_hash_scramble_owen) {
         gen.next(pt.data());
         h = fnv1a_update(h, pt.data(), golden::D * sizeof(float));
     }
-    constexpr uint64_t EXPECTED = 0;  // TODO: pin after first run
-    if (EXPECTED == 0) {
-        std::printf("      [info] golden_hash_owen = 0x%016llx   <-- pin this\n",
-            (unsigned long long)h);
-        std::printf("      [warn] test is informational until EXPECTED is pinned\n");
-    }
-    else {
-        CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
-            (unsigned long long)h, (unsigned long long)EXPECTED);
-    }
+    constexpr uint64_t EXPECTED = 0x8de7bd99f5f39bb2;  // pinned from a W=4 build; W-independent
+    CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
+        (unsigned long long)h, (unsigned long long)EXPECTED);
 }
 
 TEST(reproducibility, golden_hash_scramble_digital_shift) {
@@ -326,16 +312,9 @@ TEST(reproducibility, golden_hash_scramble_digital_shift) {
         gen.next(pt.data());
         h = fnv1a_update(h, pt.data(), golden::D * sizeof(float));
     }
-    constexpr uint64_t EXPECTED = 0;  // TODO: pin after first run
-    if (EXPECTED == 0) {
-        std::printf("      [info] golden_hash_ds = 0x%016llx   <-- pin this\n",
-            (unsigned long long)h);
-        std::printf("      [warn] test is informational until EXPECTED is pinned\n");
-    }
-    else {
-        CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
-            (unsigned long long)h, (unsigned long long)EXPECTED);
-    }
+    constexpr uint64_t EXPECTED = 0x551239379a51b812;  // pinned from a W=4 build; W-independent
+    CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
+        (unsigned long long)h, (unsigned long long)EXPECTED);
 }
 
 TEST(statistics, owen_uniformity_range_and_mean) {

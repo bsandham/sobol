@@ -12,16 +12,26 @@ namespace sobol {
 
     namespace stdx = std::experimental;
 
+    /// SIMD vector of 32-bit lanes; one lane holds one dimension of a point.
     using UIntV = stdx::native_simd<uint32_t>;
+    /// SIMD vector of floats, the output form of a scrambled point.
     using FloatV = stdx::native_simd<float>;
 
+    /// Lanes in a native SIMD vector — one lane per dimension.
     inline constexpr std::size_t W = UIntV::size();
 
     static_assert(UIntV::size() == FloatV::size());
     static_assert(sizeof(uint32_t) == sizeof(float));
 
+    /// Scrambling applied to the raw sequence before conversion to float.
+    ///
+    /// `None` is the plain sequence (identical on every run), `DigitalShift` XORs a
+    /// seed-derived mask per chunk, and `Owen` (the default) applies a base-2 Owen
+    /// scramble through a Laine-Karras hash: the sequence stays low-discrepancy but is
+    /// randomised, which is what replicated Monte Carlo needs.
     enum class Scramble : uint8_t { None, DigitalShift, Owen };
 
+    /// Reverse the 32 bits of every lane.
     [[gnu::always_inline]]
     inline UIntV reverse_bits(UIntV x) noexcept {
         x = ((x >> 1) & UIntV(0x55555555u)) | ((x & UIntV(0x55555555u)) << 1);
@@ -31,6 +41,7 @@ namespace sobol {
         return (x >> 16) | (x << 16);
     }
 
+    /// Laine-Karras hash: a cheap per-lane scramble kernel.
     [[gnu::always_inline]]
     inline UIntV lk_hash(UIntV x, UIntV seed) noexcept {
         x ^= x * UIntV(0x3d20adeau);
@@ -41,16 +52,19 @@ namespace sobol {
         return x;
     }
 
+    /// Owen-scramble each lane of `val` with the per-lane seed `seed`.
     [[gnu::always_inline]]
     inline UIntV owen_scramble(UIntV val, UIntV seed) noexcept {
         return reverse_bits(lk_hash(reverse_bits(val), seed));
     }
 
+    /// Map the top 23 bits of `x` to [0, 1), i.e. 2^-23 resolution.
     [[gnu::always_inline]]
     inline FloatV uint_to_float01(UIntV x) noexcept {
         return __builtin_bit_cast(FloatV, (x >> 9) | UIntV(0x3F800000u)) - FloatV(1.0f);
     }
 
+    /// Derive one scramble seed per lane from a base seed and the lane's dimension indices.
     [[gnu::always_inline]]
     inline UIntV derive_seeds(UIntV base_seed, UIntV dim_indices) noexcept {
         UIntV x = base_seed + dim_indices * UIntV(0x9e3779b9u);
@@ -59,10 +73,12 @@ namespace sobol {
         x ^= x >> 16; return x;
     }
 
+    /// Vector holding `base + lane index`.
     inline UIntV make_iota(uint32_t base) noexcept {
         return UIntV([base](auto i) constexpr { return base + static_cast<uint32_t>(i); });
     }
 
+    /// Apply `Mode` to one chunk of dimension state and convert the result to float.
     template <Scramble Mode>
     [[gnu::always_inline]]
     inline FloatV scramble_chunk(UIntV state, [[maybe_unused]] UIntV owen_seed,
@@ -72,11 +88,21 @@ namespace sobol {
         else                                                return uint_to_float01(state);
     }
 
+    /// Streaming Sobol generator over `num_dims` dimensions.
+    ///
+    /// A point is written as `padded_dims()` floats; lanes past `num_dims()` are padding
+    /// (zero, or the scrambled image of zero) and can be ignored. Values for the real
+    /// dimensions do not depend on the SIMD width of the build, so sequences are
+    /// reproducible across machines and compiler flags.
     template <Scramble Mode = Scramble::Owen>
     class Generator {
     public:
+        /// Points scrambled per state roll in the batched paths.
         static constexpr int UNROLL_K = 4;
 
+        /// Construct a generator.
+        /// @param num_dims dimensions in 1..sobol_data::NUM_DIMS; rows are padded to a whole SIMD chunk
+        /// @param seed scramble seed, ignored by `Scramble::None`
         explicit Generator(uint32_t num_dims, uint32_t seed = 0)
             : num_dims_(num_dims), index_(0)
         {
@@ -96,11 +122,13 @@ namespace sobol {
             }
         }
 
+        /// Restart at point 0, keeping the seed.
         void reset() noexcept {
             index_ = 0;
             for (auto& s : state_) s = UIntV(0u);
         }
 
+        /// Jump to point `target` with O(log target) direction-number XORs.
         void skip_to(uint32_t target) noexcept {
             if (target == 0) { reset(); return; }
             uint32_t gray = (target - 1) ^ ((target - 1) >> 1);
@@ -117,6 +145,7 @@ namespace sobol {
             index_ = target;
         }
 
+        /// Advance one point and write `padded_dims()` floats to `out`.
         void next(float* __restrict__ out) noexcept {
             if (index_ == 0) {
                 for (std::size_t i = 0; i < n_chunks_; ++i)
@@ -137,6 +166,7 @@ namespace sobol {
             ++index_;
         }
 
+        /// Write `n_points` points back to back, stride `padded_dims()` floats.
         void generate(uint32_t n_points, float* __restrict__ out) noexcept {
             if constexpr (Mode == Scramble::Owen) {
                 generate_owen_to_buffer(n_points, out);
@@ -148,6 +178,10 @@ namespace sobol {
             }
         }
 
+        /// Feed `n_points` points, one at a time, to `consumer`.
+        ///
+        /// The pointer handed to the consumer is valid only for the duration of the call;
+        /// copy it if you need to keep the point.
         template <typename Fn>
             requires std::invocable<Fn&, const float*>
         void generate_stream(uint32_t n_points, Fn&& consumer)
@@ -191,9 +225,13 @@ namespace sobol {
             }
         }
 
+        /// Index of the next point to be generated.
         uint32_t index()       const noexcept { return index_; }
+        /// Dimensions requested at construction.
         uint32_t num_dims()    const noexcept { return num_dims_; }
+        /// Row length of a point in floats: `n_chunks() * W`.
         uint32_t padded_dims() const noexcept { return static_cast<uint32_t>(n_chunks_ * W); }
+        /// SIMD vectors needed to cover `num_dims()` dimensions.
         std::size_t n_chunks() const noexcept { return n_chunks_; }
 
     private:
@@ -274,6 +312,7 @@ namespace sobol {
         std::vector<float> stream_staging_;
     };
 
+    /// Raw (unscrambled) Sobol word for point `n`, dimensions [dim_start, dim_start + W).
     [[gnu::always_inline]]
     inline UIntV gray_accumulate(uint32_t n, uint32_t dim_start) noexcept {
         uint32_t gray = n ^ (n >> 1);
@@ -287,15 +326,18 @@ namespace sobol {
         return state;
     }
 
+    /// Owen-scrambled point `n` for W dimensions starting at `dim_start`.
     inline FloatV sample_owen(uint32_t n, uint32_t dim_start, uint32_t seed) noexcept {
         return uint_to_float01(owen_scramble(
             gray_accumulate(n, dim_start), derive_seeds(UIntV(seed), make_iota(dim_start))));
     }
 
+    /// Unscrambled point `n` for W dimensions starting at `dim_start`.
     inline FloatV sample_raw(uint32_t n, uint32_t dim_start) noexcept {
         return uint_to_float01(gray_accumulate(n, dim_start));
     }
 
+    /// Unscrambled point `n` for one dimension, without SIMD.
     inline float scalar_sample(uint32_t n, uint32_t dim) noexcept {
         uint32_t gray = n ^ (n >> 1), result = 0;
         for (uint32_t bit = 0; gray != 0; ++bit, gray >>= 1)
