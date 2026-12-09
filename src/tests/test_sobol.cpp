@@ -1,1 +1,585 @@
-I2luY2x1ZGUgInNvYm9sL3NvYm9sLmhwcCIKCiNpbmNsdWRlIDxhbGdvcml0aG0+CiNpbmNsdWRlIDxhdG9taWM+CiNpbmNsdWRlIDxjaHJvbm8+CiNpbmNsdWRlIDxjbWF0aD4KI2luY2x1ZGUgPGNzdGRpbnQ+CiNpbmNsdWRlIDxjc3RkaW8+CiNpbmNsdWRlIDxjc3RyaW5nPgojaW5jbHVkZSA8ZnVuY3Rpb25hbD4KI2luY2x1ZGUgPG51bWVyaWM+CiNpbmNsdWRlIDxyYW5kb20+CiNpbmNsdWRlIDx0aHJlYWQ+CiNpbmNsdWRlIDx0eXBlX3RyYWl0cz4KI2luY2x1ZGUgPHZlY3Rvcj4KCnVzaW5nIG5hbWVzcGFjZSBzb2JvbDsKCm5hbWVzcGFjZSB0ZiB7CgogICAgc3RydWN0IFRlc3RDYXNlIHsKICAgICAgICBjb25zdCBjaGFyKiBjYXRlZ29yeTsKICAgICAgICBjb25zdCBjaGFyKiBuYW1lOwogICAgICAgIHZvaWQgKCpmbikoKTsKICAgIH07CgogICAgaW5saW5lIHN0ZDo6dmVjdG9yPFRlc3RDYXNlPiYgcmVnaXN0cnkoKSB7CiAgICAgICAgc3RhdGljIHN0ZDo6dmVjdG9yPFRlc3RDYXNlPiByOwogICAgICAgIHJldHVybiByOwogICAgfQoKICAgIHN0cnVjdCBSZWdpc3RlciB7CiAgICAgICAgUmVnaXN0ZXIoY29uc3QgY2hhciogYywgY29uc3QgY2hhciogbiwgdm9pZCAoKmYpKCkpIHsKICAgICAgICAgICAgcmVnaXN0cnkoKS5wdXNoX2JhY2soeyBjLCBuLCBmIH0pOwogICAgICAgIH0KICAgIH07CgogICAgaW5saW5lIGludCYgcGFzc19jb3VudCgpIHsgc3RhdGljIGludCB2ID0gMDsgcmV0dXJuIHY7IH0KICAgIGlubGluZSBpbnQmIGZhaWxfY291bnQoKSB7IHN0YXRpYyBpbnQgdiA9IDA7IHJldHVybiB2OyB9CiAgICBpbmxpbmUgaW50JiBjdXJyZW50X2ZhaWxzKCkgeyBzdGF0aWMgaW50IHYgPSAwOyByZXR1cm4gdjsgfQoKfSAvLyBuYW1lc3BhY2UgdGYKCiNkZWZpbmUgVEVTVChjYXRlZ29yeSwgbmFtZSkgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgXAogICAgc3RhdGljIHZvaWQgdGVzdF8jI25hbWUjI19mbigpOyAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFwKICAgIHN0YXRpYyB0Zjo6UmVnaXN0ZXIgcmVnXyMjbmFtZSgjY2F0ZWdvcnksICNuYW1lLCAmdGVzdF8jI25hbWUjI19mbik7ICAgICBcCiAgICBzdGF0aWMgdm9pZCB0ZXN0XyMjbmFtZSMjX2ZuKCkKCiNkZWZpbmUgQ0hFQ0soY29uZCwgLi4uKSBkbyB7ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgXAogICAgaWYgKCEoY29uZCkpIHsgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFwKICAgICAgICBzdGQ6OnByaW50ZigiICAgICAgW0ZBSUxdICIgX19WQV9BUkdTX18pOyAgICAgICAgICAgICAgICAgICAgICAgICAgICBcCiAgICAgICAgc3RkOjpwcmludGYoIlxuIik7ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgXAogICAgICAgICsrdGY6OmZhaWxfY291bnQoKTsgKyt0Zjo6Y3VycmVudF9mYWlscygpOyAgICAgICAgICAgICAgICAgICAgICAgICAgIFwKICAgIH0gZWxzZSB7ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBcCiAgICAgICAgKyt0Zjo6cGFzc19jb3VudCgpOyAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgXAogICAgfSAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFwKfSB3aGlsZSAoMCkKCiNkZWZpbmUgQ0hFQ0tfTkVBUihhLCBiLCB0b2wsIC4uLikgZG8geyAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgXAogICAgZG91YmxlIF9hID0gZG91YmxlKGEpLCBfYiA9IGRvdWJsZShiKTsgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFwKICAgIGlmICghKHN0ZDo6YWJzKF9hIC0gX2IpIDwgZG91YmxlKHRvbCkpKSB7ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBcCiAgICAgICAgc3RkOjpwcmludGYoIiAgICAgIFtGQUlMXSAiIF9fVkFfQVJHU19fKTsgICAgICAgICAgICAgICAgICAgICAgICAgICAgXAogICAgICAgIHN0ZDo6cHJpbnRmKCIgIGdvdD0lLjEwZyB3YW50PSUuMTBnIGRpZmY9JS4zZyB0b2w9JS4zZ1xuIiwgICAgICAgICAgIFwKICAgICAgICAgICAgICAgICAgICBfYSwgX2IsIF9hIC0gX2IsIGRvdWJsZSh0b2wpKTsgICAgICAgICAgICAgICAgICAgICAgICAgICBcCiAgICAgICAgKyt0Zjo6ZmFpbF9jb3VudCgpOyArK3RmOjpjdXJyZW50X2ZhaWxzKCk7ICAgICAgICAgICAgICAgICAgICAgICAgICAgXAogICAgfSBlbHNlIHsgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFwKICAgICAgICArK3RmOjpwYXNzX2NvdW50KCk7ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBcCiAgICB9ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgXAp9IHdoaWxlICgwKQoKCgoKc3RhdGljIGlubGluZSB1aW50NjRfdCBmbnYxYV91cGRhdGUodWludDY0X3QgaCwgY29uc3Qgdm9pZCogcCwgc3RkOjpzaXplX3QgbikgewogICAgY29uc3QgYXV0byogYiA9IHN0YXRpY19jYXN0PGNvbnN0IHVpbnQ4X3QqPihwKTsKICAgIGZvciAoc3RkOjpzaXplX3QgaSA9IDA7IGkgPCBuOyArK2kpIHsgaCBePSBiW2ldOyBoICo9IDEwOTk1MTE2MjgyMTFVTEw7IH0KICAgIHJldHVybiBoOwp9CmlubGluZSBjb25zdGV4cHIgdWludDY0X3QgRk5WX09GRlNFVCA9IDE0Njk1OTgxMDM5MzQ2NjU2MDM3VUxMOwoKLy8gb25lLXNpZGVkIEtvbG1vZ29yb3YtU21pcm5vdiBzdGF0aXN0aWMgdnMgVW5pZm9ybVswLDFdCnN0YXRpYyBkb3VibGUga3Nfc3RhdChzdGQ6OnZlY3RvcjxmbG9hdD4mIHhzKSB7CiAgICBzdGQ6OnNvcnQoeHMuYmVnaW4oKSwgeHMuZW5kKCkpOwogICAgZG91YmxlIEQgPSAwOwogICAgY29uc3Qgc3RkOjpzaXplX3QgTiA9IHhzLnNpemUoKTsKICAgIGZvciAoc3RkOjpzaXplX3QgaSA9IDA7IGkgPCBOOyArK2kpIHsKICAgICAgICBjb25zdCBkb3VibGUgdSA9IHhzW2ldOwogICAgICAgIGNvbnN0IGRvdWJsZSBhYm92ZSA9IGRvdWJsZShpICsgMSkgLyBkb3VibGUoTikgLSB1OwogICAgICAgIGNvbnN0IGRvdWJsZSBiZWxvdyA9IHUgLSBkb3VibGUoaSkgLyBkb3VibGUoTik7CiAgICAgICAgRCA9IHN0ZDo6bWF4KEQsIHN0ZDo6bWF4KGFib3ZlLCBiZWxvdykpOwogICAgfQogICAgcmV0dXJuIEQ7Cn0KCgoKVEVTVChjb3JyZWN0bmVzcywgam9lX2t1b19yZWZlcmVuY2VfZmlyc3RfMTApIHsKICAgIGNvbnN0IGRvdWJsZSBleHBlY3RlZFsxMF1bM10gPSB7CiAgICAgICAgezAuMCwgICAgMC4wLCAgICAwLjB9LCAgICB7MC41LCAgICAwLjUsICAgIDAuNX0sCiAgICAgICAgezAuNzUsICAgMC4yNSwgICAwLjI1fSwgICB7MC4yNSwgICAwLjc1LCAgIDAuNzV9LAogICAgICAgIHswLjM3NSwgIDAuMzc1LCAgMC42MjV9LCAgezAuODc1LCAgMC44NzUsICAwLjEyNX0sCiAgICAgICAgezAuNjI1LCAgMC4xMjUsICAwLjg3NX0sICB7MC4xMjUsICAwLjYyNSwgIDAuMzc1fSwKICAgICAgICB7MC4xODc1LCAwLjMxMjUsIDAuOTM3NX0sIHswLjY4NzUsIDAuODEyNSwgMC40Mzc1fSwKICAgIH07CiAgICBHZW5lcmF0b3I8U2NyYW1ibGU6Ok5vbmU+IGdlbigzKTsKICAgIHN0ZDo6dmVjdG9yPGZsb2F0PiBwdChnZW4ucGFkZGVkX2RpbXMoKSk7CiAgICBmb3IgKGludCBpID0gMDsgaSA8IDEwOyArK2kpIHsKICAgICAgICBnZW4ubmV4dChwdC5kYXRhKCkpOwogICAgICAgIGZvciAoaW50IGQgPSAwOyBkIDwgMzsgKytkKQogICAgICAgICAgICBDSEVDS19ORUFSKHB0W2RdLCBleHBlY3RlZFtpXVtkXSwgMWUtNiwgImk9JWQgZD0lZCIsIGksIGQgKyAxKTsKICAgIH0KfQoKVEVTVChjb3JyZWN0bmVzcywgc3RyZWFtaW5nX21hdGNoZXNfc2NhbGFyX3JlZmVyZW5jZSkgewogICAgR2VuZXJhdG9yPFNjcmFtYmxlOjpOb25lPiBnZW4oMyk7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcHQoZ2VuLnBhZGRlZF9kaW1zKCkpOwogICAgZm9yICh1aW50MzJfdCBuID0gMDsgbiA8IDIwMDsgKytuKSB7CiAgICAgICAgZ2VuLm5leHQocHQuZGF0YSgpKTsKICAgICAgICBmb3IgKHVpbnQzMl90IGQgPSAwOyBkIDwgMzsgKytkKQogICAgICAgICAgICBDSEVDS19ORUFSKHB0W2RdLCBzY2FsYXJfc2FtcGxlKG4sIGQpLCAxZS02LCAibj0ldSBkPSV1IiwgbiwgZCk7CiAgICB9Cn0KClRFU1QoY29ycmVjdG5lc3MsIHNpbWRfcmFuZG9tX2FjY2Vzc19tYXRjaGVzX3NjYWxhcikgewogICAgYWxpZ25hcyg2NCkgZmxvYXQgYnVmW1ddOwogICAgY29uc3Qgc3RkOjpzaXplX3QgY2hlY2tfZGltcyA9IHN0ZDo6bWluPHN0ZDo6c2l6ZV90PihXLCA4KTsKICAgIGZvciAodWludDMyX3QgbiA9IDA7IG4gPCAxMDA7ICsrbikgewogICAgICAgIEZsb2F0ViB2ID0gc2FtcGxlX3JhdyhuLCAwKTsKICAgICAgICB2LmNvcHlfdG8oYnVmLCBzdGR4OjplbGVtZW50X2FsaWduZWQpOwogICAgICAgIGZvciAoc3RkOjpzaXplX3QgaiA9IDA7IGogPCBjaGVja19kaW1zOyArK2opCiAgICAgICAgICAgIENIRUNLX05FQVIoYnVmW2pdLCBzY2FsYXJfc2FtcGxlKG4sIHVpbnQzMl90KGopKSwgMWUtNiwKICAgICAgICAgICAgICAgICJuPSV1IGQ9JXp1Iiwgbiwgaik7CiAgICB9Cn0KClRFU1QoY29ycmVjdG5lc3MsIGluZGV4X3plcm9faXNfb3JpZ2luX3Vuc2NyYW1ibGVkKSB7CiAgICBmb3IgKHVpbnQzMl90IEQgOiB7MXUsIDd1LCB1aW50MzJfdChXKSwgdWludDMyX3QoVykgKyAxdSwKICAgICAgICAydSAqIHVpbnQzMl90KFcpLCA1MDB1fSkgewogICAgICAgIEdlbmVyYXRvcjxTY3JhbWJsZTo6Tm9uZT4gZ2VuKEQpOwogICAgICAgIHN0ZDo6dmVjdG9yPGZsb2F0PiBwdChnZW4ucGFkZGVkX2RpbXMoKSk7CiAgICAgICAgZ2VuLm5leHQocHQuZGF0YSgpKTsKICAgICAgICBmb3IgKHVpbnQzMl90IGQgPSAwOyBkIDwgRDsgKytkKQogICAgICAgICAgICBDSEVDSyhwdFtkXSA9PSAwLjBmLCAiRD0ldSBkPSV1IHZhbD0lLjhmIiwgRCwgZCwgcHRbZF0pOwogICAgfQp9CgpURVNUKGNvcnJlY3RuZXNzLCBkaW1fYm91bmRhcnlfdmFyaWFudHMpIHsKICAgIGNvbnN0IHN0ZDo6dmVjdG9yPHVpbnQzMl90PiBkaW1zID0gewogICAgICAgIDF1LCB1aW50MzJfdChXKSAtIDF1LCB1aW50MzJfdChXKSwgdWludDMyX3QoVykgKyAxdSwKICAgICAgICAydSAqIHVpbnQzMl90KFcpLCAydSAqIHVpbnQzMl90KFcpICsgMXUsCiAgICB9OwogICAgZm9yICh1aW50MzJfdCBEIDogZGltcykgewogICAgICAgIGlmIChEID09IDAgfHwgRCA+IDEwMDB1KSBjb250aW51ZTsKICAgICAgICBHZW5lcmF0b3I8U2NyYW1ibGU6Ok93ZW4+IGdlbihELCAxMjM0NSk7CiAgICAgICAgc3RkOjp2ZWN0b3I8ZmxvYXQ+IHB0KGdlbi5wYWRkZWRfZGltcygpKTsKICAgICAgICBmb3IgKHVpbnQzMl90IGkgPSAwOyBpIDwgMjU2OyArK2kpIHsKICAgICAgICAgICAgZ2VuLm5leHQocHQuZGF0YSgpKTsKICAgICAgICAgICAgZm9yICh1aW50MzJfdCBkID0gMDsgZCA8IEQ7ICsrZCkKICAgICAgICAgICAgICAgIENIRUNLKHB0W2RdID49IDAuMGYgJiYgcHRbZF0gPCAxLjBmLAogICAgICAgICAgICAgICAgICAgICJEPSV1IGk9JXUgZD0ldSB2YWw9JS44ZiIsIEQsIGksIGQsIHB0W2RdKTsKICAgICAgICB9CiAgICB9Cn0KClRFU1QoY29ycmVjdG5lc3MsIHBvd2VyX29mX3R3b19pbmRleF9ib3VuZGFyeSkgewogICAgZm9yICh1aW50MzJfdCBrID0gMTsgayA8PSAxMjsgKytrKSB7CiAgICAgICAgY29uc3QgdWludDMyX3QgdGFyZ2V0ID0gKDF1IDw8IGspIC0gMnU7CiAgICAgICAgR2VuZXJhdG9yPFNjcmFtYmxlOjpOb25lPiBnZW4oNCk7CiAgICAgICAgZ2VuLnNraXBfdG8odGFyZ2V0KTsKICAgICAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcChnZW4ucGFkZGVkX2RpbXMoKSk7CiAgICAgICAgZm9yICh1aW50MzJfdCBuID0gdGFyZ2V0OyBuIDwgdGFyZ2V0ICsgNDsgKytuKSB7CiAgICAgICAgICAgIGdlbi5uZXh0KHAuZGF0YSgpKTsKICAgICAgICAgICAgZm9yICh1aW50MzJfdCBkID0gMDsgZCA8IDQ7ICsrZCkKICAgICAgICAgICAgICAgIENIRUNLX05FQVIocFtkXSwgc2NhbGFyX3NhbXBsZShuLCBkKSwgMWUtNiwKICAgICAgICAgICAgICAgICAgICAiYXJvdW5kIDJeJXUgbj0ldSBkPSV1IiwgaywgbiwgZCk7CiAgICAgICAgfQogICAgfQp9CgpURVNUKGNvcnJlY3RuZXNzLCBza2lwX3RvX21hdGNoZXNfc2VxdWVudGlhbCkgewogICAgR2VuZXJhdG9yPFNjcmFtYmxlOjpOb25lPiBnMSgxNiksIGcyKDE2KTsKICAgIHN0ZDo6dmVjdG9yPGZsb2F0PiBwMShnMS5wYWRkZWRfZGltcygpKSwgcDIoZzIucGFkZGVkX2RpbXMoKSk7CiAgICBmb3IgKHVpbnQzMl90IGkgPSAwOyBpIDwgNTA7ICsraSkgZzEubmV4dChwMS5kYXRhKCkpOwogICAgZzIuc2tpcF90byg1MCk7CiAgICBmb3IgKHVpbnQzMl90IGkgPSAwOyBpIDwgMjA7ICsraSkgewogICAgICAgIGcxLm5leHQocDEuZGF0YSgpKTsgZzIubmV4dChwMi5kYXRhKCkpOwogICAgICAgIGZvciAodWludDMyX3QgZCA9IDA7IGQgPCAxNjsgKytkKQogICAgICAgICAgICBDSEVDS19ORUFSKHAxW2RdLCBwMltkXSwgMWUtNywgImk9JXUgZD0ldSIsIGkgKyA1MCwgZCk7CiAgICB9Cn0KClRFU1QoY29ycmVjdG5lc3MsIHNraXBfdG9femVyb19lcXVhbHNfZnJlc2gpIHsKICAgIEdlbmVyYXRvcjxTY3JhbWJsZTo6Tm9uZT4gZ2VuKDgpOwogICAgc3RkOjp2ZWN0b3I8ZmxvYXQ+IHB0KGdlbi5wYWRkZWRfZGltcygpKTsKICAgIGZvciAodWludDMyX3QgaSA9IDA7IGkgPCAzNzsgKytpKSBnZW4ubmV4dChwdC5kYXRhKCkpOwogICAgZ2VuLnNraXBfdG8oMCk7CiAgICBDSEVDSyhnZW4uaW5kZXgoKSA9PSAwdSwgImluZGV4IGFmdGVyIHNraXBfdG8oMCkgPSAldSIsIGdlbi5pbmRleCgpKTsKICAgIGdlbi5uZXh0KHB0LmRhdGEoKSk7CiAgICBmb3IgKHVpbnQzMl90IGQgPSAwOyBkIDwgODsgKytkKQogICAgICAgIENIRUNLKHB0W2RdID09IDAuMGYsICJkPSV1IHZhbD0lLjhmIiwgZCwgcHRbZF0pOwp9CgpURVNUKGNvcnJlY3RuZXNzLCByZXNldF9yZXByb2R1Y2VzX2ZyZXNoX3NlcXVlbmNlKSB7CiAgICBHZW5lcmF0b3I8U2NyYW1ibGU6Ok93ZW4+IGcxKDE2LCA5OSksIGcyKDE2LCA5OSk7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gYShnMS5wYWRkZWRfZGltcygpKSwgYihnMi5wYWRkZWRfZGltcygpKTsKICAgIGZvciAodWludDMyX3QgaSA9IDA7IGkgPCAzNzsgKytpKSBnMS5uZXh0KGEuZGF0YSgpKTsKICAgIGcxLnJlc2V0KCk7CiAgICBDSEVDSyhnMS5pbmRleCgpID09IDB1LCAiaW5kZXggYWZ0ZXIgcmVzZXQgPSAldSIsIGcxLmluZGV4KCkpOwogICAgZm9yICh1aW50MzJfdCBpID0gMDsgaSA8IDEwOyArK2kpIHsKICAgICAgICBnMS5uZXh0KGEuZGF0YSgpKTsgZzIubmV4dChiLmRhdGEoKSk7CiAgICAgICAgZm9yICh1aW50MzJfdCBkID0gMDsgZCA8IDE2OyArK2QpCiAgICAgICAgICAgIENIRUNLKGFbZF0gPT0gYltkXSwgInBvc3QtcmVzZXQgaT0ldSBkPSV1IGE9JS44ZiBiPSUuOGYiLAogICAgICAgICAgICAgICAgaSwgZCwgYVtkXSwgYltkXSk7CiAgICB9Cn0KClRFU1QoY29ycmVjdG5lc3MsIGJhdGNoX2dlbmVyYXRlX21hdGNoZXNfc2VxdWVudGlhbCkgewogICAgLy8gUmVtYWluZGVyIGNvdW50cyBleGVyY2lzZSB0aGUgdGhyZWUgcmVnaW9ucyBvZgogICAgLy8gZ2VuZXJhdGVfb3dlbl90b19idWZmZXIg4oCUIHRoZSBpbmRleF8gPT0gMCBwcm9sb2d1ZSwgdGhlIFVOUk9MTF9LCiAgICAvLyBibG9jayBsb29wIGFuZCB0aGUgdHJhaWxpbmcgdGFpbCDigJQgbm9uZSBvZiB3aGljaCBhIG11bHRpcGxlIG9mIDQKICAgIC8vIGFsb25lIGRpc3Rpbmd1aXNoZXMuCiAgICBjb25zdGV4cHIgdWludDMyX3QgRCA9IDE2OwogICAgZm9yICh1aW50MzJfdCBOIDogezB1LCAxdSwgMnUsIDN1LCA1dSwgNnUsIDd1LCA5dSwgNjR1LCA2NXV9KSB7CiAgICAgICAgR2VuZXJhdG9yPFNjcmFtYmxlOjpPd2VuPiBnMShELCA0MiksIGcyKEQsIDQyKTsKICAgICAgICBjb25zdCBzdGQ6OnNpemVfdCBzdHJpZGUgPSBnMS5wYWRkZWRfZGltcygpOwogICAgICAgIHN0ZDo6dmVjdG9yPGZsb2F0PiBzZXEoc3RyaWRlKSwgYmF0Y2goTiAqIHN0cmlkZSk7CiAgICAgICAgZzIuZ2VuZXJhdGUoTiwgYmF0Y2guZGF0YSgpKTsKICAgICAgICBmb3IgKHVpbnQzMl90IGkgPSAwOyBpIDwgTjsgKytpKSB7CiAgICAgICAgICAgIGcxLm5leHQoc2VxLmRhdGEoKSk7CiAgICAgICAgICAgIGZvciAodWludDMyX3QgZCA9IDA7IGQgPCBEOyArK2QpCiAgICAgICAgICAgICAgICBDSEVDSyhzZXFbZF0gPT0gYmF0Y2hbaSAqIHN0cmlkZSArIGRdLAogICAgICAgICAgICAgICAgICAgICJOPSV1IGk9JXUgZD0ldSBzZXE9JS44ZiBiYXRjaD0lLjhmIiwKICAgICAgICAgICAgICAgICAgICBOLCBpLCBkLCBzZXFbZF0sIGJhdGNoW2kgKiBzdHJpZGUgKyBkXSk7CiAgICAgICAgfQogICAgfQp9CgovLyBnZW5lcmF0ZV9zdHJlYW0oKSBpcyBhIHNlcGFyYXRlIGNvZGUgcGF0aCAoc3RhZ2luZyBidWZmZXIsIFVOUk9MTF9LCi8vIGJsb2NrcywgdGFpbCB2aWEgbmV4dCgpKTogaXQgbXVzdCBhZ3JlZSB3aXRoIGdlbmVyYXRlKCkgcG9pbnQgZm9yIHBvaW50LAovLyBpbmNsdWRpbmcgdGhlIGZpcnN0LXBvaW50IHNwZWNpYWwgY2FzZSBhbmQgdGhlIEstYmxvY2sgYm91bmRhcmllcy4KdGVtcGxhdGUgPFNjcmFtYmxlIE1vZGU+CnN0YXRpYyB2b2lkIGNoZWNrX2dlbmVyYXRlX3N0cmVhbV9tYXRjaGVzX2JhdGNoKHVpbnQzMl90IG5fcG9pbnRzLCB1aW50MzJfdCBzZWVkKSB7CiAgICBjb25zdGV4cHIgdWludDMyX3QgRCA9IDE2OwogICAgR2VuZXJhdG9yPE1vZGU+IGcxKEQsIHNlZWQpLCBnMihELCBzZWVkKTsKICAgIGNvbnN0IHN0ZDo6c2l6ZV90IHN0cmlkZSA9IGcxLnBhZGRlZF9kaW1zKCk7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gYmF0Y2gobl9wb2ludHMgKiBzdHJpZGUpOwogICAgZzEuZ2VuZXJhdGUobl9wb2ludHMsIGJhdGNoLmRhdGEoKSk7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gc3RyZWFtZWQ7CiAgICBzdHJlYW1lZC5yZXNlcnZlKG5fcG9pbnRzICogc3RyaWRlKTsKICAgIHVpbnQzMl90IHNlZW4gPSAwOwogICAgZzIuZ2VuZXJhdGVfc3RyZWFtKG5fcG9pbnRzLCBbJl0oY29uc3QgZmxvYXQqIHB0KSB7CiAgICAgICAgc3RyZWFtZWQuaW5zZXJ0KHN0cmVhbWVkLmVuZCgpLCBwdCwgcHQgKyBzdHJpZGUpOwogICAgICAgICsrc2VlbjsKICAgIH0pOwogICAgQ0hFQ0soc2VlbiA9PSBuX3BvaW50cywgInN0cmVhbWVkICV1IG9mICV1IHBvaW50cyIsIHNlZW4sIG5fcG9pbnRzKTsKICAgIENIRUNLKHN0cmVhbWVkLnNpemUoKSA9PSBiYXRjaC5zaXplKCksICJzdHJlYW1lZCBzaXplICV6dSBiYXRjaCBzaXplICV6dSIsCiAgICAgICAgc3RyZWFtZWQuc2l6ZSgpLCBiYXRjaC5zaXplKCkpOwogICAgZm9yIChzdGQ6OnNpemVfdCBpID0gMDsgaSA8IGJhdGNoLnNpemUoKTsgKytpKQogICAgICAgIENIRUNLKHN0cmVhbWVkW2ldID09IGJhdGNoW2ldLCAiaT0lenUgc3RyZWFtZWQ9JS44ZiBiYXRjaD0lLjhmIiwKICAgICAgICAgICAgaSwgc3RyZWFtZWRbaV0sIGJhdGNoW2ldKTsKfQoKVEVTVChjb3JyZWN0bmVzcywgZ2VuZXJhdGVfc3RyZWFtX21hdGNoZXNfYmF0Y2gpIHsKICAgIGZvciAodWludDMyX3Qgbl9wb2ludHMgOiB7MXUsIDJ1LCAzdSwgNHUsIDV1LCA2dSwgN3UsIDl1LCAxN3V9KSB7CiAgICAgICAgY2hlY2tfZ2VuZXJhdGVfc3RyZWFtX21hdGNoZXNfYmF0Y2g8U2NyYW1ibGU6Ok5vbmU+KG5fcG9pbnRzLCAwKTsKICAgICAgICBjaGVja19nZW5lcmF0ZV9zdHJlYW1fbWF0Y2hlc19iYXRjaDxTY3JhbWJsZTo6RGlnaXRhbFNoaWZ0PihuX3BvaW50cywgNDIpOwogICAgICAgIGNoZWNrX2dlbmVyYXRlX3N0cmVhbV9tYXRjaGVzX2JhdGNoPFNjcmFtYmxlOjpPd2VuPihuX3BvaW50cywgNDIpOwogICAgfQp9CgpURVNUKHJlcHJvZHVjaWJpbGl0eSwgbW9kZXNfcHJvZHVjZV9kaXN0aW5jdF9zZXF1ZW5jZXMpIHsKICAgIGNvbnN0ZXhwciB1aW50MzJfdCBEID0gODsKICAgIEdlbmVyYXRvcjxTY3JhbWJsZTo6Tm9uZT4gZzAoRCk7CiAgICBHZW5lcmF0b3I8U2NyYW1ibGU6OkRpZ2l0YWxTaGlmdD4gZzEoRCwgMTIzNDUpOwogICAgR2VuZXJhdG9yPFNjcmFtYmxlOjpPd2VuPiBnMihELCAxMjM0NSk7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcDAoZzAucGFkZGVkX2RpbXMoKSksIHAxKGcxLnBhZGRlZF9kaW1zKCkpLAogICAgICAgIHAyKGcyLnBhZGRlZF9kaW1zKCkpOwogICAgZzAubmV4dChwMC5kYXRhKCkpOyBnMS5uZXh0KHAxLmRhdGEoKSk7IGcyLm5leHQocDIuZGF0YSgpKTsKICAgIGcwLm5leHQocDAuZGF0YSgpKTsgZzEubmV4dChwMS5kYXRhKCkpOyBnMi5uZXh0KHAyLmRhdGEoKSk7CiAgICBpbnQgZGlmZjAxID0gMCwgZGlmZjAyID0gMCwgZGlmZjEyID0gMDsKICAgIGZvciAodWludDMyX3QgZCA9IDA7IGQgPCBEOyArK2QpIHsKICAgICAgICBpZiAoc3RkOjphYnMocDBbZF0gLSBwMVtkXSkgPiAxZS02KSArK2RpZmYwMTsKICAgICAgICBpZiAoc3RkOjphYnMocDBbZF0gLSBwMltkXSkgPiAxZS02KSArK2RpZmYwMjsKICAgICAgICBpZiAoc3RkOjphYnMocDFbZF0gLSBwMltkXSkgPiAxZS02KSArK2RpZmYxMjsKICAgIH0KICAgIENIRUNLKGRpZmYwMSA+PSBpbnQoRCkgLyAyLCAiTm9uZSB2cyBEaWdpdGFsU2hpZnQ6ICVkLyV1IGRpbXMgZGlmZmVyIiwgZGlmZjAxLCBEKTsKICAgIENIRUNLKGRpZmYwMiA+PSBpbnQoRCkgLyAyLCAiTm9uZSB2cyBPd2VuOiAlZC8ldSBkaW1zIGRpZmZlciIsIGRpZmYwMiwgRCk7CiAgICBDSEVDSyhkaWZmMTIgPj0gaW50KEQpIC8gMiwgIkRpZ2l0YWxTaGlmdCB2cyBPd2VuOiAlZC8ldSBkaW1zIGRpZmZlciIsIGRpZmYxMiwgRCk7Cn0KClRFU1QocmVwcm9kdWNpYmlsaXR5LCBvd2VuX3NlZWRzX3Byb2R1Y2VfZGlzdGluY3Rfc2VxdWVuY2VzKSB7CiAgICBHZW5lcmF0b3I8U2NyYW1ibGU6Ok93ZW4+IGcxKDgsIDEwMCksIGcyKDgsIDIwMCk7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcDEoZzEucGFkZGVkX2RpbXMoKSksIHAyKGcyLnBhZGRlZF9kaW1zKCkpOwogICAgZzEubmV4dChwMS5kYXRhKCkpOyBnMi5uZXh0KHAyLmRhdGEoKSk7CiAgICBnMS5uZXh0KHAxLmRhdGEoKSk7IGcyLm5leHQocDIuZGF0YSgpKTsKICAgIGJvb2wgYW55X2RpZmYgPSBmYWxzZTsKICAgIGZvciAodWludDMyX3QgZCA9IDA7IGQgPCA4OyArK2QpCiAgICAgICAgaWYgKHN0ZDo6YWJzKHAxW2RdIC0gcDJbZF0pID4gMWUtNykgeyBhbnlfZGlmZiA9IHRydWU7IGJyZWFrOyB9CiAgICBDSEVDSyhhbnlfZGlmZiwgInNlZWRzIDEwMCB2cyAyMDAgcHJvZHVjZSBpZGVudGljYWwgb3V0cHV0Iik7Cn0KClRFU1QocmVwcm9kdWNpYmlsaXR5LCBvd2VuX3N0cmVhbWluZ19tYXRjaGVzX3JhbmRvbV9hY2Nlc3MpIHsKICAgIEdlbmVyYXRvcjxTY3JhbWJsZTo6T3dlbj4gZ2VuKHVpbnQzMl90KFcpLCA0Mik7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcHQoZ2VuLnBhZGRlZF9kaW1zKCkpOwogICAgYWxpZ25hcyg2NCkgZmxvYXQgcmFbV107CiAgICBmb3IgKHVpbnQzMl90IG4gPSAwOyBuIDwgMTAwOyArK24pIHsKICAgICAgICBnZW4ubmV4dChwdC5kYXRhKCkpOwogICAgICAgIEZsb2F0ViB2ID0gc2FtcGxlX293ZW4obiwgMCwgNDIpOwogICAgICAgIHYuY29weV90byhyYSwgc3RkeDo6ZWxlbWVudF9hbGlnbmVkKTsKICAgICAgICBmb3IgKHN0ZDo6c2l6ZV90IGQgPSAwOyBkIDwgVzsgKytkKQogICAgICAgICAgICBDSEVDS19ORUFSKHB0W2RdLCByYVtkXSwgMWUtNiwgIm49JXUgZD0lenUiLCBuLCBkKTsKICAgIH0KfQoKbmFtZXNwYWNlIGdvbGRlbiB7CiAgICBjb25zdGV4cHIgdWludDMyX3QgRCA9IDMyOwogICAgY29uc3RleHByIHVpbnQzMl90IE4gPSAxdSA8PCAxNDsKfQoKVEVTVChyZXByb2R1Y2liaWxpdHksIGdvbGRlbl9oYXNoX3NjcmFtYmxlX25vbmUpIHsKICAgIEdlbmVyYXRvcjxTY3JhbWJsZTo6Tm9uZT4gZ2VuKGdvbGRlbjo6RCk7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcHQoZ2VuLnBhZGRlZF9kaW1zKCkpOwogICAgdWludDY0X3QgaCA9IEZOVl9PRkZTRVQ7CiAgICBmb3IgKHVpbnQzMl90IGkgPSAwOyBpIDwgZ29sZGVuOjpOOyArK2kpIHsKICAgICAgICBnZW4ubmV4dChwdC5kYXRhKCkpOwogICAgICAgIGggPSBmbnYxYV91cGRhdGUoaCwgcHQuZGF0YSgpLCBnb2xkZW46OkQgKiBzaXplb2YoZmxvYXQpKTsKICAgIH0KICAgIGNvbnN0ZXhwciB1aW50NjRfdCBFWFBFQ1RFRCA9IDB4ODdjZjNkMDc1ZDczMjg0OTsgIC8vIHBpbm5lZCBmcm9tIGEgVz00IGJ1aWxkOyBXLWluZGVwZW5kZW50CiAgICBDSEVDSyhoID09IEVYUEVDVEVELCAiZ29sZGVuIGhhc2ggZHJpZnQ6IGdvdCAweCUwMTZsbHggd2FudCAweCUwMTZsbHgiLAogICAgICAgICh1bnNpZ25lZCBsb25nIGxvbmcpaCwgKHVuc2lnbmVkIGxvbmcgbG9uZylFWFBFQ1RFRCk7Cn0KClRFU1QocmVwcm9kdWNpYmlsaXR5LCBnb2xkZW5faGFzaF9zY3JhbWJsZV9vd2VuKSB7CiAgICBHZW5lcmF0b3I8U2NyYW1ibGU6Ok93ZW4+IGdlbihnb2xkZW46OkQsIDB4QzBGRkVFKTsKICAgIHN0ZDo6dmVjdG9yPGZsb2F0PiBwdChnZW4ucGFkZGVkX2RpbXMoKSk7CiAgICB1aW50NjRfdCBoID0gRk5WX09GRlNFVDsKICAgIGZvciAodWludDMyX3QgaSA9IDA7IGkgPCBnb2xkZW46Ok47ICsraSkgewogICAgICAgIGdlbi5uZXh0KHB0LmRhdGEoKSk7CiAgICAgICAgaCA9IGZudjFhX3VwZGF0ZShoLCBwdC5kYXRhKCksIGdvbGRlbjo6RCAqIHNpemVvZihmbG9hdCkpOwogICAgfQogICAgY29uc3RleHByIHVpbnQ2NF90IEVYUEVDVEVEID0gMHg4ZGU3YmQ5OWY1ZjM5YmIyOyAgLy8gcGlubmVkIGZyb20gYSBXPTQgYnVpbGQ7IFctaW5kZXBlbmRlbnQKICAgIENIRUNLKGggPT0gRVhQRUNURUQsICJnb2xkZW4gaGFzaCBkcmlmdDogZ290IDB4JTAxNmxseCB3YW50IDB4JTAxNmxseCIsCiAgICAgICAgKHVuc2lnbmVkIGxvbmcgbG9uZyloLCAodW5zaWduZWQgbG9uZyBsb25nKUVYUEVDVEVEKTsKfQoKVEVTVChyZXByb2R1Y2liaWxpdHksIGdvbGRlbl9oYXNoX3NjcmFtYmxlX2RpZ2l0YWxfc2hpZnQpIHsKICAgIEdlbmVyYXRvcjxTY3JhbWJsZTo6RGlnaXRhbFNoaWZ0PiBnZW4oZ29sZGVuOjpELCAweEMwRkZFRSk7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcHQoZ2VuLnBhZGRlZF9kaW1zKCkpOwogICAgdWludDY0X3QgaCA9IEZOVl9PRkZTRVQ7CiAgICBmb3IgKHVpbnQzMl90IGkgPSAwOyBpIDwgZ29sZGVuOjpOOyArK2kpIHsKICAgICAgICBnZW4ubmV4dChwdC5kYXRhKCkpOwogICAgICAgIGggPSBmbnYxYV91cGRhdGUoaCwgcHQuZGF0YSgpLCBnb2xkZW46OkQgKiBzaXplb2YoZmxvYXQpKTsKICAgIH0KICAgIGNvbnN0ZXhwciB1aW50NjRfdCBFWFBFQ1RFRCA9IDB4NTUxMjM5Mzc5YTUxYjgxMjsgIC8vIHBpbm5lZCBmcm9tIGEgVz00IGJ1aWxkOyBXLWluZGVwZW5kZW50CiAgICBDSEVDSyhoID09IEVYUEVDVEVELCAiZ29sZGVuIGhhc2ggZHJpZnQ6IGdvdCAweCUwMTZsbHggd2FudCAweCUwMTZsbHgiLAogICAgICAgICh1bnNpZ25lZCBsb25nIGxvbmcpaCwgKHVuc2lnbmVkIGxvbmcgbG9uZylFWFBFQ1RFRCk7Cn0KClRFU1Qoc3RhdGlzdGljcywgb3dlbl91bmlmb3JtaXR5X3JhbmdlX2FuZF9tZWFuKSB7CiAgICBjb25zdGV4cHIgdWludDMyX3QgTiA9IDF1IDw8IDE0OwogICAgR2VuZXJhdG9yPFNjcmFtYmxlOjpPd2VuPiBnZW4oOCwgNDIpOwogICAgc3RkOjp2ZWN0b3I8ZmxvYXQ+IHB0KGdlbi5wYWRkZWRfZGltcygpKTsKICAgIGRvdWJsZSBzdW1bOF0gPSB7fTsKICAgIGZvciAodWludDMyX3QgaSA9IDA7IGkgPCBOOyArK2kpIHsKICAgICAgICBnZW4ubmV4dChwdC5kYXRhKCkpOwogICAgICAgIGZvciAodWludDMyX3QgZCA9IDA7IGQgPCA4OyArK2QpIHsKICAgICAgICAgICAgc3VtW2RdICs9IHB0W2RdOwogICAgICAgICAgICBDSEVDSyhwdFtkXSA+PSAwLjBmICYmIHB0W2RdIDwgMS4wZiwKICAgICAgICAgICAgICAgICJpPSV1IGQ9JXUgdmFsPSUuOGYiLCBpLCBkLCBwdFtkXSk7CiAgICAgICAgfQogICAgfQogICAgZm9yICh1aW50MzJfdCBkID0gMDsgZCA8IDg7ICsrZCkKICAgICAgICBDSEVDS19ORUFSKHN1bVtkXSAvIE4sIDAuNSwgMC4wMSwgImRpbSAldSBtZWFuIiwgZCk7Cn0KClRFU1Qoc3RhdGlzdGljcywgZGlnaXRhbF9zaGlmdF91bmlmb3JtaXR5X21lYW4pIHsKICAgIGNvbnN0ZXhwciB1aW50MzJfdCBOID0gMXUgPDwgMTQ7CiAgICBHZW5lcmF0b3I8U2NyYW1ibGU6OkRpZ2l0YWxTaGlmdD4gZ2VuKDgsIDc3KTsKICAgIHN0ZDo6dmVjdG9yPGZsb2F0PiBwdChnZW4ucGFkZGVkX2RpbXMoKSk7CiAgICBkb3VibGUgc3VtWzhdID0ge307CiAgICBmb3IgKHVpbnQzMl90IGkgPSAwOyBpIDwgTjsgKytpKSB7CiAgICAgICAgZ2VuLm5leHQocHQuZGF0YSgpKTsKICAgICAgICBmb3IgKHVpbnQzMl90IGQgPSAwOyBkIDwgODsgKytkKSBzdW1bZF0gKz0gcHRbZF07CiAgICB9CiAgICBmb3IgKHVpbnQzMl90IGQgPSAwOyBkIDwgODsgKytkKQogICAgICAgIENIRUNLX05FQVIoc3VtW2RdIC8gTiwgMC41LCAwLjAxLCAiZGltICV1IG1lYW4iLCBkKTsKfQoKVEVTVChzdGF0aXN0aWNzLCBrb2xtb2dvcm92X3NtaXJub3ZfbWFyZ2luYWxzKSB7CiAgICBjb25zdGV4cHIgdWludDMyX3QgTiA9IDF1IDw8IDE0LCBEID0gMTY7CiAgICBHZW5lcmF0b3I8U2NyYW1ibGU6Ok93ZW4+IGdlbihELCA0Mik7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcHQoZ2VuLnBhZGRlZF9kaW1zKCkpOwogICAgc3RkOjp2ZWN0b3I8c3RkOjp2ZWN0b3I8ZmxvYXQ+PiBjb2xzKEQpOwogICAgZm9yIChhdXRvJiBjIDogY29scykgYy5yZXNlcnZlKE4pOwogICAgZm9yICh1aW50MzJfdCBpID0gMDsgaSA8IE47ICsraSkgewogICAgICAgIGdlbi5uZXh0KHB0LmRhdGEoKSk7CiAgICAgICAgZm9yICh1aW50MzJfdCBkID0gMDsgZCA8IEQ7ICsrZCkgY29sc1tkXS5wdXNoX2JhY2socHRbZF0pOwogICAgfQogICAgZG91YmxlIHdvcnN0ID0gMDsKICAgIGZvciAodWludDMyX3QgZCA9IDA7IGQgPCBEOyArK2QpIHsKICAgICAgICBkb3VibGUgayA9IGtzX3N0YXQoY29sc1tkXSk7CiAgICAgICAgd29yc3QgPSBzdGQ6Om1heCh3b3JzdCwgayk7CiAgICAgICAgQ0hFQ0soayA8IDAuMDA1LCAiZGltICV1IEtTPSUuNWYiLCBkLCBrKTsKICAgIH0KICAgIHN0ZDo6cHJpbnRmKCIgICAgICBbaW5mb10gd29yc3QgbWFyZ2luYWwgS1Mgb3ZlciAldSBkaW1zID0gJS42ZiAiCiAgICAgICAgIihNQyA5OSUlIGNyaXQgfiAlLjRmKVxuIiwKICAgICAgICBELCB3b3JzdCwgMS42MjggLyBzdGQ6OnNxcnQoZG91YmxlKE4pKSk7Cn0KClRFU1Qoc3RhdGlzdGljcywgcHJvamVjdGlvbl8yZF9zdHJhdGlmaWNhdGlvbikgewogICAgY29uc3RleHByIHVpbnQzMl90IGsgPSAxNjsKICAgIGNvbnN0ZXhwciB1aW50MzJfdCBOID0gayAqIGsgKiA2NDsKICAgIGNvbnN0IGRvdWJsZSBleHBlY3RlZF9jb3VudCA9IGRvdWJsZShOKSAvIGRvdWJsZShrICogayk7CiAgICBHZW5lcmF0b3I8U2NyYW1ibGU6Ok93ZW4+IGdlbigzMiwgNyk7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcHQoZ2VuLnBhZGRlZF9kaW1zKCkpOwogICAgY29uc3Qgc3RkOjpwYWlyPHVpbnQzMl90LCB1aW50MzJfdD4gcGFpcnNbXSA9IHsKICAgICAgICB7MCwgMX0sIHsyLCAzfSwgezAsIDEwfSwgezUsIDI1fSwgezE1LCAzMH0KICAgIH07CiAgICBzdGQ6OnZlY3RvcjxzdGQ6OnZlY3Rvcjx1aW50MzJfdD4+IGJpbnMoNSwgc3RkOjp2ZWN0b3I8dWludDMyX3Q+KGsgKiBrLCAwKSk7CiAgICBmb3IgKHVpbnQzMl90IGkgPSAwOyBpIDwgTjsgKytpKSB7CiAgICAgICAgZ2VuLm5leHQocHQuZGF0YSgpKTsKICAgICAgICBmb3IgKHN0ZDo6c2l6ZV90IHAgPSAwOyBwIDwgNTsgKytwKSB7CiAgICAgICAgICAgIGNvbnN0IHVpbnQzMl90IGJ4ID0gc3RkOjptaW4odWludDMyX3QocHRbcGFpcnNbcF0uZmlyc3RdICogayksIGsgLSAxKTsKICAgICAgICAgICAgY29uc3QgdWludDMyX3QgYnkgPSBzdGQ6Om1pbih1aW50MzJfdChwdFtwYWlyc1twXS5zZWNvbmRdICogayksIGsgLSAxKTsKICAgICAgICAgICAgKytiaW5zW3BdW2J4ICogayArIGJ5XTsKICAgICAgICB9CiAgICB9CiAgICBmb3IgKHN0ZDo6c2l6ZV90IHAgPSAwOyBwIDwgNTsgKytwKSB7CiAgICAgICAgY29uc3QgdWludDMyX3QgbW4gPSAqc3RkOjptaW5fZWxlbWVudChiaW5zW3BdLmJlZ2luKCksIGJpbnNbcF0uZW5kKCkpOwogICAgICAgIGNvbnN0IHVpbnQzMl90IG14ID0gKnN0ZDo6bWF4X2VsZW1lbnQoYmluc1twXS5iZWdpbigpLCBiaW5zW3BdLmVuZCgpKTsKICAgICAgICBjb25zdCBkb3VibGUgZGV2ID0gc3RkOjptYXgoZG91YmxlKG14KSAtIGV4cGVjdGVkX2NvdW50LAogICAgICAgICAgICBleHBlY3RlZF9jb3VudCAtIGRvdWJsZShtbikpIC8gZXhwZWN0ZWRfY291bnQ7CiAgICAgICAgQ0hFQ0soZGV2IDwgMC4yNSwKICAgICAgICAgICAgInBhaXIgKCV1LCV1KSBtaW49JXUgbWF4PSV1IGV4cD0lLjFmIGRldj0lLjFmJSUiLAogICAgICAgICAgICBwYWlyc1twXS5maXJzdCwgcGFpcnNbcF0uc2Vjb25kLCBtbiwgbXgsIGV4cGVjdGVkX2NvdW50LCBkZXYgKiAxMDApOwogICAgfQp9CgpURVNUKHN0YXRpc3RpY3MsIHFtY19jb252ZXJnZW5jZV9wcm9kdWN0X2ludGVncmFuZCkgewogICAgY29uc3RleHByIHVpbnQzMl90IEQgPSA0OwogICAgY29uc3RleHByIGRvdWJsZSBleGFjdCA9IDEuMCAvIDE2LjA7CiAgICBjb25zdGV4cHIgdWludDMyX3QgTiA9IDF1IDw8IDE2OwogICAgR2VuZXJhdG9yPFNjcmFtYmxlOjpPd2VuPiBnZW4oRCwgMjAyNCk7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcHQoZ2VuLnBhZGRlZF9kaW1zKCkpOwogICAgZG91YmxlIHN1bSA9IDA7CiAgICBmb3IgKHVpbnQzMl90IGkgPSAwOyBpIDwgTjsgKytpKSB7CiAgICAgICAgZ2VuLm5leHQocHQuZGF0YSgpKTsKICAgICAgICBkb3VibGUgcCA9IDEuMDsKICAgICAgICBmb3IgKHVpbnQzMl90IGQgPSAwOyBkIDwgRDsgKytkKSBwICo9IHB0W2RdOwogICAgICAgIHN1bSArPSBwOwogICAgfQogICAgY29uc3QgZG91YmxlIGVzdCA9IHN1bSAvIE47CiAgICBjb25zdCBkb3VibGUgZXJyID0gc3RkOjphYnMoZXN0IC0gZXhhY3QpOwogICAgLy8gTUMgMS1zaWdtYSBhdCBOPTJeMTYgZm9yIHRoaXMgaW50ZWdyYW5kIGlzIH4zLjZlLTQ7IE93ZW4tU29ib2wgc2hvdWxkIGJlYXQgMWUtMyBjb21mb3J0YWJseS4KICAgIENIRUNLKGVyciA8IDFlLTMsICJlcnI9JS4zZSBlc3Q9JS44ZiBleGFjdD0lLjhmIiwgZXJyLCBlc3QsIGV4YWN0KTsKICAgIHN0ZDo6cHJpbnRmKCIgICAgICBbaW5mb10gaW50KHByb2QgeF9pKSBEPSV1IE49JXUgZXJyPSUuM2UgIgogICAgICAgICIoTUMgMS1zaWdtYSB+My42ZS00KVxuIiwgRCwgTiwgZXJyKTsKfQoKdGVtcGxhdGUgPFNjcmFtYmxlIFM+CnN0YXRpYyBkb3VibGUgcm1zZV9wcm9kdWN0X2ludGVncmFuZCh1aW50MzJfdCBELCB1aW50MzJfdCBOLCB1aW50MzJfdCBNLAogICAgZG91YmxlIGV4YWN0KSB7CiAgICBkb3VibGUgc3NlID0gMDsKICAgIGZvciAodWludDMyX3QgcyA9IDA7IHMgPCBNOyArK3MpIHsKICAgICAgICBHZW5lcmF0b3I8Uz4gZ2VuKEQsIHMgKyAxKTsKICAgICAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcHQoZ2VuLnBhZGRlZF9kaW1zKCkpOwogICAgICAgIGRvdWJsZSBzdW0gPSAwOwogICAgICAgIGZvciAodWludDMyX3QgaSA9IDA7IGkgPCBOOyArK2kpIHsKICAgICAgICAgICAgZ2VuLm5leHQocHQuZGF0YSgpKTsKICAgICAgICAgICAgZG91YmxlIHAgPSAxLjA7CiAgICAgICAgICAgIGZvciAodWludDMyX3QgZCA9IDA7IGQgPCBEOyArK2QpIHAgKj0gcHRbZF07CiAgICAgICAgICAgIHN1bSArPSBwOwogICAgICAgIH0KICAgICAgICBjb25zdCBkb3VibGUgZXJyID0gc3VtIC8gTiAtIGV4YWN0OwogICAgICAgIHNzZSArPSBlcnIgKiBlcnI7CiAgICB9CiAgICByZXR1cm4gc3RkOjpzcXJ0KHNzZSAvIE0pOwp9CgpURVNUKHN0YXRpc3RpY3MsIHFtY19ybXNlX2ltcHJvdmVzX3N1cGVybGluZWFybHlfd2l0aF9OKSB7CiAgICBjb25zdGV4cHIgdWludDMyX3QgRCA9IDIsIE0gPSAxNjsKICAgIGNvbnN0ZXhwciBkb3VibGUgZXhhY3QgPSAwLjI1OwogICAgY29uc3QgZG91YmxlIHJfc21hbGwgPSBybXNlX3Byb2R1Y3RfaW50ZWdyYW5kPFNjcmFtYmxlOjpPd2VuPihELCAxdSA8PCAxMCwgTSwgZXhhY3QpOwogICAgY29uc3QgZG91YmxlIHJfbGFyZ2UgPSBybXNlX3Byb2R1Y3RfaW50ZWdyYW5kPFNjcmFtYmxlOjpPd2VuPihELCAxdSA8PCAxNCwgTSwgZXhhY3QpOwogICAgY29uc3QgZG91YmxlIHNwZWVkdXAgPSByX3NtYWxsIC8gcl9sYXJnZTsKICAgIENIRUNLKHNwZWVkdXAgPj0gOC4wLAogICAgICAgICJSTVNFIHJhdGlvIE49MTAyNCAtPiBOPTE2Mzg0ID0gJS4yZnggKE1DIGJhc2VsaW5lIDR4KSIsIHNwZWVkdXApOwogICAgc3RkOjpwcmludGYoIiAgICAgIFtpbmZvXSBSTVNFKE49MTAyNCkgPSAlLjNlLCBSTVNFKE49MTYzODQpID0gJS4zZSwgIgogICAgICAgICJzcGVlZHVwID0gJS4yZnhcbiIsIHJfc21hbGwsIHJfbGFyZ2UsIHNwZWVkdXApOwp9CgpURVNUKHN0YXRpc3RpY3MsIG93ZW5fY29tcGV0aXRpdmVfd2l0aF9kaWdpdGFsX3NoaWZ0KSB7CiAgICAvLyBPbiBzbW9vdGggaW50ZWdyYW5kcyBPd2VuIHNob3VsZCBiZSBubyB3b3JzZSB0aGFuIGRpZ2l0YWwgc2hpZnQuCiAgICBjb25zdGV4cHIgdWludDMyX3QgRCA9IDQsIE4gPSAxdSA8PCAxMiwgTSA9IDMyOwogICAgY29uc3RleHByIGRvdWJsZSBleGFjdCA9IDEuMCAvIDE2LjA7CiAgICBjb25zdCBkb3VibGUgcl9vd2VuID0KICAgICAgICBybXNlX3Byb2R1Y3RfaW50ZWdyYW5kPFNjcmFtYmxlOjpPd2VuPihELCBOLCBNLCBleGFjdCk7CiAgICBjb25zdCBkb3VibGUgcl9kcyA9CiAgICAgICAgcm1zZV9wcm9kdWN0X2ludGVncmFuZDxTY3JhbWJsZTo6RGlnaXRhbFNoaWZ0PihELCBOLCBNLCBleGFjdCk7CiAgICBzdGQ6OnByaW50ZigiICAgICAgW2luZm9dIFJNU0Ugb3ZlciAldSBzZWVkczogT3dlbj0lLjNlIERTPSUuM2UgIgogICAgICAgICJyYXRpbz0lLjJmeFxuIiwgTSwgcl9vd2VuLCByX2RzLCByX2RzIC8gcl9vd2VuKTsKICAgIC8vIFNsYWNrIGZhY3RvciBvZiAxLjUgc2luY2UgbmVpdGhlciBtb2RlIGRvbWluYXRlcyBvbiBldmVyeSBpbnRlZ3JhbmQuCiAgICBDSEVDSyhyX293ZW4gPD0gcl9kcyAqIDEuNSwgIk93ZW4gUk1TRSBsYWdnaW5nIERTIG9uIHNtb290aCBpbnRlZ3JhbmQiKTsKfQoKVEVTVChzdGF0aXN0aWNzLCBoaWdoX2RpbWVuc2lvbmFsX3JhbmdlX2NoZWNrKSB7CiAgICBHZW5lcmF0b3I8U2NyYW1ibGU6Ok93ZW4+IGdlbigxMDAwLCAxMjM0NSk7CiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcHQoZ2VuLnBhZGRlZF9kaW1zKCkpOwogICAgZm9yICh1aW50MzJfdCBpID0gMDsgaSA8IDEwMjQ7ICsraSkgewogICAgICAgIGdlbi5uZXh0KHB0LmRhdGEoKSk7CiAgICAgICAgZm9yICh1aW50MzJfdCBkID0gMDsgZCA8IDEwMDA7ICsrZCkKICAgICAgICAgICAgQ0hFQ0socHRbZF0gPj0gMC4wZiAmJiBwdFtkXSA8IDEuMGYsCiAgICAgICAgICAgICAgICAiaT0ldSBkPSV1IHZhbD0lLjhmIiwgaSwgZCwgcHRbZF0pOwogICAgfQp9CgpURVNUKGNvbmN1cnJlbmN5LCBmcmVlX2Z1bmN0aW9uc19kZXRlcm1pbmlzdGljX3VuZGVyX3BhcmFsbGVsaXNtKSB7CiAgICBjb25zdGV4cHIgdWludDMyX3QgTiA9IDQwOTY7CiAgICBjb25zdGV4cHIgdWludDMyX3Qgc2VlZCA9IDB4QkVFRjsKCiAgICBzdGQ6OnZlY3RvcjxmbG9hdD4gcmVmKE4pOwogICAgewogICAgICAgIGFsaWduYXMoNjQpIGZsb2F0IHRtcFtXXTsKICAgICAgICBmb3IgKHVpbnQzMl90IGkgPSAwOyBpIDwgTjsgKytpKSB7CiAgICAgICAgICAgIEZsb2F0ViB2ID0gc2FtcGxlX293ZW4oaSwgMCwgc2VlZCk7CiAgICAgICAgICAgIHYuY29weV90byh0bXAsIHN0ZHg6OmVsZW1lbnRfYWxpZ25lZCk7CiAgICAgICAgICAgIHJlZltpXSA9IHRtcFswXTsKICAgICAgICB9CiAgICB9CgogICAgc3RkOjp2ZWN0b3I8ZmxvYXQ+IHBhcihOKTsKICAgIHN0ZDo6YXRvbWljPHVpbnQzMl90PiBjb3VudGVyeyAwIH07CiAgICBjb25zdCB1bnNpZ25lZCBudCA9IHN0ZDo6bWF4KDJ1LCBzdGQ6OnRocmVhZDo6aGFyZHdhcmVfY29uY3VycmVuY3koKSk7CiAgICBzdGQ6OnZlY3RvcjxzdGQ6OnRocmVhZD4gdGhyZWFkczsKICAgIHRocmVhZHMucmVzZXJ2ZShudCk7CiAgICBmb3IgKHVuc2lnbmVkIHQgPSAwOyB0IDwgbnQ7ICsrdCkgewogICAgICAgIHRocmVhZHMuZW1wbGFjZV9iYWNrKFsmXSgpIHsKICAgICAgICAgICAgYWxpZ25hcyg2NCkgZmxvYXQgbG9jYWxbV107CiAgICAgICAgICAgIGZvciAoOzspIHsKICAgICAgICAgICAgICAgIGNvbnN0IHVpbnQzMl90IGkgPSBjb3VudGVyLmZldGNoX2FkZCgxLCBzdGQ6Om1lbW9yeV9vcmRlcl9yZWxheGVkKTsKICAgICAgICAgICAgICAgIGlmIChpID49IE4pIHJldHVybjsKICAgICAgICAgICAgICAgIEZsb2F0ViB2ID0gc2FtcGxlX293ZW4oaSwgMCwgc2VlZCk7CiAgICAgICAgICAgICAgICB2LmNvcHlfdG8obG9jYWwsIHN0ZHg6OmVsZW1lbnRfYWxpZ25lZCk7CiAgICAgICAgICAgICAgICBwYXJbaV0gPSBsb2NhbFswXTsKICAgICAgICAgICAgfQogICAgICAgICAgICB9KTsKICAgIH0KICAgIGZvciAoYXV0byYgdCA6IHRocmVhZHMpIHQuam9pbigpOwogICAgZm9yICh1aW50MzJfdCBpID0gMDsgaSA8IE47ICsraSkKICAgICAgICBDSEVDSyhyZWZbaV0gPT0gcGFyW2ldLCAiaT0ldSByZWY9JS44ZiBwYXI9JS44ZiIsIGksIHJlZltpXSwgcGFyW2ldKTsKfQoKCmludCBtYWluKGludCBhcmdjLCBjaGFyKiogYXJndikgewogICAgY29uc3QgY2hhciogZmlsdGVyID0gbnVsbHB0cjsKICAgIGZvciAoaW50IGkgPSAxOyBpIDwgYXJnYzsgKytpKQogICAgICAgIGlmIChzdGQ6OnN0cm5jbXAoYXJndltpXSwgIi0tZmlsdGVyPSIsIDkpID09IDApIGZpbHRlciA9IGFyZ3ZbaV0gKyA5OwoKICAgIHN0ZDo6cHJpbnRmKCJTb2JvbCB0ZXN0IHN1aXRlICAoU0lNRCB3aWR0aCBXID0gJXp1LCAlenUgdGVzdHMgcmVnaXN0ZXJlZClcblxuIiwKICAgICAgICBXLCB0Zjo6cmVnaXN0cnkoKS5zaXplKCkpOwoKICAgIGNvbnN0IGNoYXIqIGN1cnJlbnRfY2F0ID0gIiI7CiAgICBpbnQgdGVzdHNfcnVuID0gMCwgdGVzdHNfZmFpbGVkID0gMDsKICAgIGZvciAoY29uc3QgYXV0byYgdGMgOiB0Zjo6cmVnaXN0cnkoKSkgewogICAgICAgIGlmIChmaWx0ZXIgJiYgc3RkOjpzdHJjbXAodGMuY2F0ZWdvcnksIGZpbHRlcikgIT0gMCkgY29udGludWU7CiAgICAgICAgaWYgKHN0ZDo6c3RyY21wKGN1cnJlbnRfY2F0LCB0Yy5jYXRlZ29yeSkgIT0gMCkgewogICAgICAgICAgICBjdXJyZW50X2NhdCA9IHRjLmNhdGVnb3J5OwogICAgICAgICAgICBzdGQ6OnByaW50ZigiWyVzXVxuIiwgdGMuY2F0ZWdvcnkpOwogICAgICAgIH0KICAgICAgICB0Zjo6Y3VycmVudF9mYWlscygpID0gMDsKICAgICAgICBjb25zdCBhdXRvIHQwID0gc3RkOjpjaHJvbm86OnN0ZWFkeV9jbG9jazo6bm93KCk7CiAgICAgICAgdGMuZm4oKTsKICAgICAgICBjb25zdCBhdXRvIHQxID0gc3RkOjpjaHJvbm86OnN0ZWFkeV9jbG9jazo6bm93KCk7CiAgICAgICAgY29uc3QgZG91YmxlIG1zID0KICAgICAgICAgICAgc3RkOjpjaHJvbm86OmR1cmF0aW9uPGRvdWJsZSwgc3RkOjptaWxsaT4odDEgLSB0MCkuY291bnQoKTsKICAgICAgICBjb25zdCBjaGFyKiB2ZXJkaWN0ID0gdGY6OmN1cnJlbnRfZmFpbHMoKSA+IDAgPyAiRkFJTCIgOiAib2siOwogICAgICAgIHN0ZDo6cHJpbnRmKCIgICUtNTRzICUtNHMgICglNi4xZiBtcylcbiIsIHRjLm5hbWUsIHZlcmRpY3QsIG1zKTsKICAgICAgICArK3Rlc3RzX3J1bjsKICAgICAgICBpZiAodGY6OmN1cnJlbnRfZmFpbHMoKSA+IDApICsrdGVzdHNfZmFpbGVkOwogICAgfQogICAgc3RkOjpwcmludGYoIlxuU3VtbWFyeTogJWQgdGVzdHMgcnVuLCAlZCBmYWlsZWQgIHwgICIKICAgICAgICAiJWQgYXNzZXJ0aW9ucyBwYXNzZWQsICVkIGZhaWxlZFxuIiwKICAgICAgICB0ZXN0c19ydW4sIHRlc3RzX2ZhaWxlZCwgdGY6OnBhc3NfY291bnQoKSwgdGY6OmZhaWxfY291bnQoKSk7CiAgICByZXR1cm4gdGVzdHNfZmFpbGVkID4gMCA/IDEgOiAwOwp9
+#include "sobol/sobol.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <numeric>
+#include <random>
+#include <thread>
+#include <type_traits>
+#include <vector>
+
+using namespace sobol;
+
+namespace tf {
+
+    struct TestCase {
+        const char* category;
+        const char* name;
+        void (*fn)();
+    };
+
+    inline std::vector<TestCase>& registry() {
+        static std::vector<TestCase> r;
+        return r;
+    }
+
+    struct Register {
+        Register(const char* c, const char* n, void (*f)()) {
+            registry().push_back({ c, n, f });
+        }
+    };
+
+    inline int& pass_count() { static int v = 0; return v; }
+    inline int& fail_count() { static int v = 0; return v; }
+    inline int& current_fails() { static int v = 0; return v; }
+
+} // namespace tf
+
+#define TEST(category, name)                                                 \
+    static void test_##name##_fn();                                          \
+    static tf::Register reg_##name(#category, #name, &test_##name##_fn);     \
+    static void test_##name##_fn()
+
+#define CHECK(cond, ...) do {                                                \
+    if (!(cond)) {                                                           \
+        std::printf("      [FAIL] " __VA_ARGS__);                            \
+        std::printf("\n");                                                   \
+        ++tf::fail_count(); ++tf::current_fails();                           \
+    } else {                                                                 \
+        ++tf::pass_count();                                                  \
+    }                                                                        \
+} while (0)
+
+#define CHECK_NEAR(a, b, tol, ...) do {                                      \
+    double _a = double(a), _b = double(b);                                   \
+    if (!(std::abs(_a - _b) < double(tol))) {                                \
+        std::printf("      [FAIL] " __VA_ARGS__);                            \
+        std::printf("  got=%.10g want=%.10g diff=%.3g tol=%.3g\n",           \
+                    _a, _b, _a - _b, double(tol));                           \
+        ++tf::fail_count(); ++tf::current_fails();                           \
+    } else {                                                                 \
+        ++tf::pass_count();                                                  \
+    }                                                                        \
+} while (0)
+
+
+
+
+static inline uint64_t fnv1a_update(uint64_t h, const void* p, std::size_t n) {
+    const auto* b = static_cast<const uint8_t*>(p);
+    for (std::size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ULL; }
+    return h;
+}
+inline constexpr uint64_t FNV_OFFSET = 14695981039346656037ULL;
+
+// one-sided Kolmogorov-Smirnov statistic vs Uniform[0,1]
+static double ks_stat(std::vector<float>& xs) {
+    std::sort(xs.begin(), xs.end());
+    double D = 0;
+    const std::size_t N = xs.size();
+    for (std::size_t i = 0; i < N; ++i) {
+        const double u = xs[i];
+        const double above = double(i + 1) / double(N) - u;
+        const double below = u - double(i) / double(N);
+        D = std::max(D, std::max(above, below));
+    }
+    return D;
+}
+
+
+
+TEST(correctness, joe_kuo_reference_first_10) {
+    const double expected[10][3] = {
+        {0.0,    0.0,    0.0},    {0.5,    0.5,    0.5},
+        {0.75,   0.25,   0.25},   {0.25,   0.75,   0.75},
+        {0.375,  0.375,  0.625},  {0.875,  0.875,  0.125},
+        {0.625,  0.125,  0.875},  {0.125,  0.625,  0.375},
+        {0.1875, 0.3125, 0.9375}, {0.6875, 0.8125, 0.4375},
+    };
+    Generator<Scramble::None> gen(3);
+    std::vector<float> pt(gen.padded_dims());
+    for (int i = 0; i < 10; ++i) {
+        gen.next(pt.data());
+        for (int d = 0; d < 3; ++d)
+            CHECK_NEAR(pt[d], expected[i][d], 1e-6, "i=%d d=%d", i, d + 1);
+    }
+}
+
+TEST(correctness, streaming_matches_scalar_reference) {
+    Generator<Scramble::None> gen(3);
+    std::vector<float> pt(gen.padded_dims());
+    for (uint32_t n = 0; n < 200; ++n) {
+        gen.next(pt.data());
+        for (uint32_t d = 0; d < 3; ++d)
+            CHECK_NEAR(pt[d], scalar_sample(n, d), 1e-6, "n=%u d=%u", n, d);
+    }
+}
+
+TEST(correctness, simd_random_access_matches_scalar) {
+    alignas(64) float buf[W];
+    const std::size_t check_dims = std::min<std::size_t>(W, 8);
+    for (uint32_t n = 0; n < 100; ++n) {
+        FloatV v = sample_raw(n, 0);
+        v.copy_to(buf, stdx::element_aligned);
+        for (std::size_t j = 0; j < check_dims; ++j)
+            CHECK_NEAR(buf[j], scalar_sample(n, uint32_t(j)), 1e-6,
+                "n=%u d=%zu", n, j);
+    }
+}
+
+TEST(correctness, index_zero_is_origin_unscrambled) {
+    for (uint32_t D : {1u, 7u, uint32_t(W), uint32_t(W) + 1u,
+        2u * uint32_t(W), 500u}) {
+        Generator<Scramble::None> gen(D);
+        std::vector<float> pt(gen.padded_dims());
+        gen.next(pt.data());
+        for (uint32_t d = 0; d < D; ++d)
+            CHECK(pt[d] == 0.0f, "D=%u d=%u val=%.8f", D, d, pt[d]);
+    }
+}
+
+TEST(correctness, dim_boundary_variants) {
+    const std::vector<uint32_t> dims = {
+        1u, uint32_t(W) - 1u, uint32_t(W), uint32_t(W) + 1u,
+        2u * uint32_t(W), 2u * uint32_t(W) + 1u,
+    };
+    for (uint32_t D : dims) {
+        if (D == 0 || D > 1000u) continue;
+        Generator<Scramble::Owen> gen(D, 12345);
+        std::vector<float> pt(gen.padded_dims());
+        for (uint32_t i = 0; i < 256; ++i) {
+            gen.next(pt.data());
+            for (uint32_t d = 0; d < D; ++d)
+                CHECK(pt[d] >= 0.0f && pt[d] < 1.0f,
+                    "D=%u i=%u d=%u val=%.8f", D, i, d, pt[d]);
+        }
+    }
+}
+
+TEST(correctness, power_of_two_index_boundary) {
+    for (uint32_t k = 1; k <= 12; ++k) {
+        const uint32_t target = (1u << k) - 2u;
+        Generator<Scramble::None> gen(4);
+        gen.skip_to(target);
+        std::vector<float> p(gen.padded_dims());
+        for (uint32_t n = target; n < target + 4; ++n) {
+            gen.next(p.data());
+            for (uint32_t d = 0; d < 4; ++d)
+                CHECK_NEAR(p[d], scalar_sample(n, d), 1e-6,
+                    "around 2^%u n=%u d=%u", k, n, d);
+        }
+    }
+}
+
+TEST(correctness, skip_to_matches_sequential) {
+    Generator<Scramble::None> g1(16), g2(16);
+    std::vector<float> p1(g1.padded_dims()), p2(g2.padded_dims());
+    for (uint32_t i = 0; i < 50; ++i) g1.next(p1.data());
+    g2.skip_to(50);
+    for (uint32_t i = 0; i < 20; ++i) {
+        g1.next(p1.data()); g2.next(p2.data());
+        for (uint32_t d = 0; d < 16; ++d)
+            CHECK_NEAR(p1[d], p2[d], 1e-7, "i=%u d=%u", i + 50, d);
+    }
+}
+
+TEST(correctness, skip_to_zero_equals_fresh) {
+    Generator<Scramble::None> gen(8);
+    std::vector<float> pt(gen.padded_dims());
+    for (uint32_t i = 0; i < 37; ++i) gen.next(pt.data());
+    gen.skip_to(0);
+    CHECK(gen.index() == 0u, "index after skip_to(0) = %u", gen.index());
+    gen.next(pt.data());
+    for (uint32_t d = 0; d < 8; ++d)
+        CHECK(pt[d] == 0.0f, "d=%u val=%.8f", d, pt[d]);
+}
+
+TEST(correctness, reset_reproduces_fresh_sequence) {
+    Generator<Scramble::Owen> g1(16, 99), g2(16, 99);
+    std::vector<float> a(g1.padded_dims()), b(g2.padded_dims());
+    for (uint32_t i = 0; i < 37; ++i) g1.next(a.data());
+    g1.reset();
+    CHECK(g1.index() == 0u, "index after reset = %u", g1.index());
+    for (uint32_t i = 0; i < 10; ++i) {
+        g1.next(a.data()); g2.next(b.data());
+        for (uint32_t d = 0; d < 16; ++d)
+            CHECK(a[d] == b[d], "post-reset i=%u d=%u a=%.8f b=%.8f",
+                i, d, a[d], b[d]);
+    }
+}
+
+TEST(correctness, batch_generate_matches_sequential) {
+    // Remainder counts exercise the three regions of
+    // generate_owen_to_buffer — the index_ == 0 prologue, the UNROLL_K
+    // block loop and the trailing tail — none of which a multiple of 4
+    // alone distinguishes.
+    constexpr uint32_t D = 16;
+    for (uint32_t N : {0u, 1u, 2u, 3u, 5u, 6u, 7u, 9u, 64u, 65u}) {
+        Generator<Scramble::Owen> g1(D, 42), g2(D, 42);
+        const std::size_t stride = g1.padded_dims();
+        std::vector<float> seq(stride), batch(N * stride);
+        g2.generate(N, batch.data());
+        for (uint32_t i = 0; i < N; ++i) {
+            g1.next(seq.data());
+            for (uint32_t d = 0; d < D; ++d)
+                CHECK(seq[d] == batch[i * stride + d],
+                    "N=%u i=%u d=%u seq=%.8f batch=%.8f",
+                    N, i, d, seq[d], batch[i * stride + d]);
+        }
+    }
+}
+
+// generate_stream() is a separate code path (staging buffer, UNROLL_K
+// blocks, tail via next()): it must agree with generate() point for point,
+// including the first-point special case and the K-block boundaries.
+template <Scramble Mode>
+static void check_generate_stream_matches_batch(uint32_t n_points, uint32_t seed) {
+    constexpr uint32_t D = 16;
+    Generator<Mode> g1(D, seed), g2(D, seed);
+    const std::size_t stride = g1.padded_dims();
+    std::vector<float> batch(n_points * stride);
+    g1.generate(n_points, batch.data());
+    std::vector<float> streamed;
+    streamed.reserve(n_points * stride);
+    uint32_t seen = 0;
+    g2.generate_stream(n_points, [&](const float* pt) {
+        streamed.insert(streamed.end(), pt, pt + stride);
+        ++seen;
+    });
+    CHECK(seen == n_points, "streamed %u of %u points", seen, n_points);
+    CHECK(streamed.size() == batch.size(), "streamed size %zu batch size %zu",
+        streamed.size(), batch.size());
+    for (std::size_t i = 0; i < batch.size(); ++i)
+        CHECK(streamed[i] == batch[i], "i=%zu streamed=%.8f batch=%.8f",
+            i, streamed[i], batch[i]);
+}
+
+TEST(correctness, generate_stream_matches_batch) {
+    for (uint32_t n_points : {1u, 2u, 3u, 4u, 5u, 6u, 7u, 9u, 17u}) {
+        check_generate_stream_matches_batch<Scramble::None>(n_points, 0);
+        check_generate_stream_matches_batch<Scramble::DigitalShift>(n_points, 42);
+        check_generate_stream_matches_batch<Scramble::Owen>(n_points, 42);
+    }
+}
+
+TEST(reproducibility, modes_produce_distinct_sequences) {
+    constexpr uint32_t D = 8;
+    Generator<Scramble::None> g0(D);
+    Generator<Scramble::DigitalShift> g1(D, 12345);
+    Generator<Scramble::Owen> g2(D, 12345);
+    std::vector<float> p0(g0.padded_dims()), p1(g1.padded_dims()),
+        p2(g2.padded_dims());
+    g0.next(p0.data()); g1.next(p1.data()); g2.next(p2.data());
+    g0.next(p0.data()); g1.next(p1.data()); g2.next(p2.data());
+    int diff01 = 0, diff02 = 0, diff12 = 0;
+    for (uint32_t d = 0; d < D; ++d) {
+        if (std::abs(p0[d] - p1[d]) > 1e-6) ++diff01;
+        if (std::abs(p0[d] - p2[d]) > 1e-6) ++diff02;
+        if (std::abs(p1[d] - p2[d]) > 1e-6) ++diff12;
+    }
+    CHECK(diff01 >= int(D) / 2, "None vs DigitalShift: %d/%u dims differ", diff01, D);
+    CHECK(diff02 >= int(D) / 2, "None vs Owen: %d/%u dims differ", diff02, D);
+    CHECK(diff12 >= int(D) / 2, "DigitalShift vs Owen: %d/%u dims differ", diff12, D);
+}
+
+TEST(reproducibility, owen_seeds_produce_distinct_sequences) {
+    Generator<Scramble::Owen> g1(8, 100), g2(8, 200);
+    std::vector<float> p1(g1.padded_dims()), p2(g2.padded_dims());
+    g1.next(p1.data()); g2.next(p2.data());
+    g1.next(p1.data()); g2.next(p2.data());
+    bool any_diff = false;
+    for (uint32_t d = 0; d < 8; ++d)
+        if (std::abs(p1[d] - p2[d]) > 1e-7) { any_diff = true; break; }
+    CHECK(any_diff, "seeds 100 vs 200 produce identical output");
+}
+
+TEST(reproducibility, owen_streaming_matches_random_access) {
+    Generator<Scramble::Owen> gen(uint32_t(W), 42);
+    std::vector<float> pt(gen.padded_dims());
+    alignas(64) float ra[W];
+    for (uint32_t n = 0; n < 100; ++n) {
+        gen.next(pt.data());
+        FloatV v = sample_owen(n, 0, 42);
+        v.copy_to(ra, stdx::element_aligned);
+        for (std::size_t d = 0; d < W; ++d)
+            CHECK_NEAR(pt[d], ra[d], 1e-6, "n=%u d=%zu", n, d);
+    }
+}
+
+namespace golden {
+    constexpr uint32_t D = 32;
+    constexpr uint32_t N = 1u << 14;
+}
+
+TEST(reproducibility, golden_hash_scramble_none) {
+    Generator<Scramble::None> gen(golden::D);
+    std::vector<float> pt(gen.padded_dims());
+    uint64_t h = FNV_OFFSET;
+    for (uint32_t i = 0; i < golden::N; ++i) {
+        gen.next(pt.data());
+        h = fnv1a_update(h, pt.data(), golden::D * sizeof(float));
+    }
+    constexpr uint64_t EXPECTED = 0x87cf3d075d732849;  // pinned from a W=4 build; W-independent
+    CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
+        (unsigned long long)h, (unsigned long long)EXPECTED);
+}
+
+TEST(reproducibility, golden_hash_scramble_owen) {
+    Generator<Scramble::Owen> gen(golden::D, 0xC0FFEE);
+    std::vector<float> pt(gen.padded_dims());
+    uint64_t h = FNV_OFFSET;
+    for (uint32_t i = 0; i < golden::N; ++i) {
+        gen.next(pt.data());
+        h = fnv1a_update(h, pt.data(), golden::D * sizeof(float));
+    }
+    constexpr uint64_t EXPECTED = 0x8de7bd99f5f39bb2;  // pinned from a W=4 build; W-independent
+    CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
+        (unsigned long long)h, (unsigned long long)EXPECTED);
+}
+
+TEST(reproducibility, golden_hash_scramble_digital_shift) {
+    Generator<Scramble::DigitalShift> gen(golden::D, 0xC0FFEE);
+    std::vector<float> pt(gen.padded_dims());
+    uint64_t h = FNV_OFFSET;
+    for (uint32_t i = 0; i < golden::N; ++i) {
+        gen.next(pt.data());
+        h = fnv1a_update(h, pt.data(), golden::D * sizeof(float));
+    }
+    constexpr uint64_t EXPECTED = 0x551239379a51b812;  // pinned from a W=4 build; W-independent
+    CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
+        (unsigned long long)h, (unsigned long long)EXPECTED);
+}
+
+TEST(statistics, owen_uniformity_range_and_mean) {
+    constexpr uint32_t N = 1u << 14;
+    Generator<Scramble::Owen> gen(8, 42);
+    std::vector<float> pt(gen.padded_dims());
+    double sum[8] = {};
+    for (uint32_t i = 0; i < N; ++i) {
+        gen.next(pt.data());
+        for (uint32_t d = 0; d < 8; ++d) {
+            sum[d] += pt[d];
+            CHECK(pt[d] >= 0.0f && pt[d] < 1.0f,
+                "i=%u d=%u val=%.8f", i, d, pt[d]);
+        }
+    }
+    for (uint32_t d = 0; d < 8; ++d)
+        CHECK_NEAR(sum[d] / N, 0.5, 0.01, "dim %u mean", d);
+}
+
+TEST(statistics, digital_shift_uniformity_mean) {
+    constexpr uint32_t N = 1u << 14;
+    Generator<Scramble::DigitalShift> gen(8, 77);
+    std::vector<float> pt(gen.padded_dims());
+    double sum[8] = {};
+    for (uint32_t i = 0; i < N; ++i) {
+        gen.next(pt.data());
+        for (uint32_t d = 0; d < 8; ++d) sum[d] += pt[d];
+    }
+    for (uint32_t d = 0; d < 8; ++d)
+        CHECK_NEAR(sum[d] / N, 0.5, 0.01, "dim %u mean", d);
+}
+
+TEST(statistics, kolmogorov_smirnov_marginals) {
+    constexpr uint32_t N = 1u << 14, D = 16;
+    Generator<Scramble::Owen> gen(D, 42);
+    std::vector<float> pt(gen.padded_dims());
+    std::vector<std::vector<float>> cols(D);
+    for (auto& c : cols) c.reserve(N);
+    for (uint32_t i = 0; i < N; ++i) {
+        gen.next(pt.data());
+        for (uint32_t d = 0; d < D; ++d) cols[d].push_back(pt[d]);
+    }
+    double worst = 0;
+    for (uint32_t d = 0; d < D; ++d) {
+        double k = ks_stat(cols[d]);
+        worst = std::max(worst, k);
+        CHECK(k < 0.005, "dim %u KS=%.5f", d, k);
+    }
+    std::printf("      [info] worst marginal KS over %u dims = %.6f "
+        "(MC 99%% crit ~ %.4f)\n",
+        D, worst, 1.628 / std::sqrt(double(N)));
+}
+
+TEST(statistics, projection_2d_stratification) {
+    constexpr uint32_t k = 16;
+    constexpr uint32_t N = k * k * 64;
+    const double expected_count = double(N) / double(k * k);
+    Generator<Scramble::Owen> gen(32, 7);
+    std::vector<float> pt(gen.padded_dims());
+    const std::pair<uint32_t, uint32_t> pairs[] = {
+        {0, 1}, {2, 3}, {0, 10}, {5, 25}, {15, 30}
+    };
+    std::vector<std::vector<uint32_t>> bins(5, std::vector<uint32_t>(k * k, 0));
+    for (uint32_t i = 0; i < N; ++i) {
+        gen.next(pt.data());
+        for (std::size_t p = 0; p < 5; ++p) {
+            const uint32_t bx = std::min(uint32_t(pt[pairs[p].first] * k), k - 1);
+            const uint32_t by = std::min(uint32_t(pt[pairs[p].second] * k), k - 1);
+            ++bins[p][bx * k + by];
+        }
+    }
+    for (std::size_t p = 0; p < 5; ++p) {
+        const uint32_t mn = *std::min_element(bins[p].begin(), bins[p].end());
+        const uint32_t mx = *std::max_element(bins[p].begin(), bins[p].end());
+        const double dev = std::max(double(mx) - expected_count,
+            expected_count - double(mn)) / expected_count;
+        CHECK(dev < 0.25,
+            "pair (%u,%u) min=%u max=%u exp=%.1f dev=%.1f%%",
+            pairs[p].first, pairs[p].second, mn, mx, expected_count, dev * 100);
+    }
+}
+
+TEST(statistics, qmc_convergence_product_integrand) {
+    constexpr uint32_t D = 4;
+    constexpr double exact = 1.0 / 16.0;
+    constexpr uint32_t N = 1u << 16;
+    Generator<Scramble::Owen> gen(D, 2024);
+    std::vector<float> pt(gen.padded_dims());
+    double sum = 0;
+    for (uint32_t i = 0; i < N; ++i) {
+        gen.next(pt.data());
+        double p = 1.0;
+        for (uint32_t d = 0; d < D; ++d) p *= pt[d];
+        sum += p;
+    }
+    const double est = sum / N;
+    const double err = std::abs(est - exact);
+    // MC 1-sigma at N=2^16 for this integrand is ~3.6e-4; Owen-Sobol should beat 1e-3 comfortably.
+    CHECK(err < 1e-3, "err=%.3e est=%.8f exact=%.8f", err, est, exact);
+    std::printf("      [info] int(prod x_i) D=%u N=%u err=%.3e "
+        "(MC 1-sigma ~3.6e-4)\n", D, N, err);
+}
+
+template <Scramble S>
+static double rmse_product_integrand(uint32_t D, uint32_t N, uint32_t M,
+    double exact) {
+    double sse = 0;
+    for (uint32_t s = 0; s < M; ++s) {
+        Generator<S> gen(D, s + 1);
+        std::vector<float> pt(gen.padded_dims());
+        double sum = 0;
+        for (uint32_t i = 0; i < N; ++i) {
+            gen.next(pt.data());
+            double p = 1.0;
+            for (uint32_t d = 0; d < D; ++d) p *= pt[d];
+            sum += p;
+        }
+        const double err = sum / N - exact;
+        sse += err * err;
+    }
+    return std::sqrt(sse / M);
+}
+
+TEST(statistics, qmc_rmse_improves_superlinearly_with_N) {
+    constexpr uint32_t D = 2, M = 16;
+    constexpr double exact = 0.25;
+    const double r_small = rmse_product_integrand<Scramble::Owen>(D, 1u << 10, M, exact);
+    const double r_large = rmse_product_integrand<Scramble::Owen>(D, 1u << 14, M, exact);
+    const double speedup = r_small / r_large;
+    CHECK(speedup >= 8.0,
+        "RMSE ratio N=1024 -> N=16384 = %.2fx (MC baseline 4x)", speedup);
+    std::printf("      [info] RMSE(N=1024) = %.3e, RMSE(N=16384) = %.3e, "
+        "speedup = %.2fx\n", r_small, r_large, speedup);
+}
+
+TEST(statistics, owen_competitive_with_digital_shift) {
+    // On smooth integrands Owen should be no worse than digital shift.
+    constexpr uint32_t D = 4, N = 1u << 12, M = 32;
+    constexpr double exact = 1.0 / 16.0;
+    const double r_owen =
+        rmse_product_integrand<Scramble::Owen>(D, N, M, exact);
+    const double r_ds =
+        rmse_product_integrand<Scramble::DigitalShift>(D, N, M, exact);
+    std::printf("      [info] RMSE over %u seeds: Owen=%.3e DS=%.3e "
+        "ratio=%.2fx\n", M, r_owen, r_ds, r_ds / r_owen);
+    // Slack factor of 1.5 since neither mode dominates on every integrand.
+    CHECK(r_owen <= r_ds * 1.5, "Owen RMSE lagging DS on smooth integrand");
+}
+
+TEST(statistics, high_dimensional_range_check) {
+    Generator<Scramble::Owen> gen(1000, 12345);
+    std::vector<float> pt(gen.padded_dims());
+    for (uint32_t i = 0; i < 1024; ++i) {
+        gen.next(pt.data());
+        for (uint32_t d = 0; d < 1000; ++d)
+            CHECK(pt[d] >= 0.0f && pt[d] < 1.0f,
+                "i=%u d=%u val=%.8f", i, d, pt[d]);
+    }
+}
+
+TEST(concurrency, free_functions_deterministic_under_parallelism) {
+    constexpr uint32_t N = 4096;
+    constexpr uint32_t seed = 0xBEEF;
+
+    std::vector<float> ref(N);
+    {
+        alignas(64) float tmp[W];
+        for (uint32_t i = 0; i < N; ++i) {
+            FloatV v = sample_owen(i, 0, seed);
+            v.copy_to(tmp, stdx::element_aligned);
+            ref[i] = tmp[0];
+        }
+    }
+
+    std::vector<float> par(N);
+    std::atomic<uint32_t> counter{ 0 };
+    const unsigned nt = std::max(2u, std::thread::hardware_concurrency());
+    std::vector<std::thread> threads;
+    threads.reserve(nt);
+    for (unsigned t = 0; t < nt; ++t) {
+        threads.emplace_back([&]() {
+            alignas(64) float local[W];
+            for (;;) {
+                const uint32_t i = counter.fetch_add(1, std::memory_order_relaxed);
+                if (i >= N) return;
+                FloatV v = sample_owen(i, 0, seed);
+                v.copy_to(local, stdx::element_aligned);
+                par[i] = local[0];
+            }
+            });
+    }
+    for (auto& t : threads) t.join();
+    for (uint32_t i = 0; i < N; ++i)
+        CHECK(ref[i] == par[i], "i=%u ref=%.8f par=%.8f", i, ref[i], par[i]);
+}
+
+
+int main(int argc, char** argv) {
+    const char* filter = nullptr;
+    for (int i = 1; i < argc; ++i)
+        if (std::strncmp(argv[i], "--filter=", 9) == 0) filter = argv[i] + 9;
+
+    std::printf("Sobol test suite  (SIMD width W = %zu, %zu tests registered)\n\n",
+        W, tf::registry().size());
+
+    const char* current_cat = "";
+    int tests_run = 0, tests_failed = 0;
+    for (const auto& tc : tf::registry()) {
+        if (filter && std::strcmp(tc.category, filter) != 0) continue;
+        if (std::strcmp(current_cat, tc.category) != 0) {
+            current_cat = tc.category;
+            std::printf("[%s]\n", tc.category);
+        }
+        tf::current_fails() = 0;
+        const auto t0 = std::chrono::steady_clock::now();
+        tc.fn();
+        const auto t1 = std::chrono::steady_clock::now();
+        const double ms =
+            std::chrono::duration<double, std::milli>(t1 - t0).count();
+        const char* verdict = tf::current_fails() > 0 ? "FAIL" : "ok";
+        std::printf("  %-54s %-4s  (%6.1f ms)\n", tc.name, verdict, ms);
+        ++tests_run;
+        if (tf::current_fails() > 0) ++tests_failed;
+    }
+    std::printf("\nSummary: %d tests run, %d failed  |  "
+        "%d assertions passed, %d failed\n",
+        tests_run, tests_failed, tf::pass_count(), tf::fail_count());
+    return tests_failed > 0 ? 1 : 0;
+}
