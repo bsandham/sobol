@@ -229,6 +229,39 @@ TEST(correctness, batch_generate_matches_sequential) {
     }
 }
 
+// generate_stream() is a separate code path (staging buffer, UNROLL_K
+// blocks, tail via next()): it must agree with generate() point for point,
+// including the first-point special case and the K-block boundaries.
+template <Scramble Mode>
+static void check_generate_stream_matches_batch(uint32_t n_points, uint32_t seed) {
+    constexpr uint32_t D = 16;
+    Generator<Mode> g1(D, seed), g2(D, seed);
+    const std::size_t stride = g1.padded_dims();
+    std::vector<float> batch(n_points * stride);
+    g1.generate(n_points, batch.data());
+    std::vector<float> streamed;
+    streamed.reserve(n_points * stride);
+    uint32_t seen = 0;
+    g2.generate_stream(n_points, [&](const float* pt) {
+        streamed.insert(streamed.end(), pt, pt + stride);
+        ++seen;
+    });
+    CHECK(seen == n_points, "streamed %u of %u points", seen, n_points);
+    CHECK(streamed.size() == batch.size(), "streamed size %zu batch size %zu",
+        streamed.size(), batch.size());
+    for (std::size_t i = 0; i < batch.size(); ++i)
+        CHECK(streamed[i] == batch[i], "i=%zu streamed=%.8f batch=%.8f",
+            i, streamed[i], batch[i]);
+}
+
+TEST(correctness, generate_stream_matches_batch) {
+    for (uint32_t n_points : {1u, 2u, 3u, 4u, 5u, 6u, 7u, 9u, 17u}) {
+        check_generate_stream_matches_batch<Scramble::None>(n_points, 0);
+        check_generate_stream_matches_batch<Scramble::DigitalShift>(n_points, 42);
+        check_generate_stream_matches_batch<Scramble::Owen>(n_points, 42);
+    }
+}
+
 TEST(reproducibility, modes_produce_distinct_sequences) {
     constexpr uint32_t D = 8;
     Generator<Scramble::None> g0(D);
