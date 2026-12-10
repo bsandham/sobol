@@ -268,6 +268,41 @@ TEST(correctness, generate_stream_matches_batch) {
     }
 }
 
+// generate(0) / generate_stream(0) must be no-ops: no points emitted, no
+// index advance, no buffer writes, no consumer call. The early-return
+// guards in generate_owen_to_buffer and generate_stream pin this; without
+// them the Owen path could emit point 0 on an empty request.
+template <Scramble Mode>
+static void check_zero_generate_is_noop(uint32_t seed) {
+    constexpr uint32_t D = 16;
+    for (bool mid_sequence : {false, true}) {
+        Generator<Mode> g(D, seed);
+        const std::size_t stride = g.padded_dims();
+        std::vector<float> buf(stride, 12345.0f);
+        const std::vector<float> sentinel = buf;
+        if (mid_sequence) {
+            std::vector<float> tmp(stride);
+            for (uint32_t i = 0; i < 37; ++i) g.next(tmp.data());
+        }
+        const uint32_t before = g.index();
+        g.generate(0, buf.data());
+        CHECK(g.index() == before, "generate(0) advanced index %u -> %u",
+            before, g.index());
+        CHECK(buf == sentinel, "generate(0) wrote to the output buffer");
+        uint32_t calls = 0;
+        g.generate_stream(0, [&](const float*) { ++calls; });
+        CHECK(calls == 0u, "generate_stream(0) invoked the consumer %u times", calls);
+        CHECK(g.index() == before, "generate_stream(0) advanced index %u -> %u",
+            before, g.index());
+    }
+}
+
+TEST(correctness, zero_generate_is_noop) {
+    check_zero_generate_is_noop<Scramble::None>(0);
+    check_zero_generate_is_noop<Scramble::DigitalShift>(12345);
+    check_zero_generate_is_noop<Scramble::Owen>(42);
+}
+
 TEST(reproducibility, modes_produce_distinct_sequences) {
     constexpr uint32_t D = 8;
     Generator<Scramble::None> g0(D);
