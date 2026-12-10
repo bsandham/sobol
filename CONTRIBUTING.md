@@ -40,12 +40,13 @@ TEST(statistics, my_new_property) {
 Run one category while iterating:
 
 ```bash
-./build/test_sobol --filter=statistics
+./build/linux-gcc14-release/test_sobol --filter=statistics
 ```
 
 Please keep these invariants covered if your change touches them:
 
-* `Generator` output equals `sample_owen` / `sample_raw` for the same index (random access vs streaming)
+* Requested coordinates agree across padded, packed, streaming and random-access generation.
+* Bulk calls preserve the generator state across split batches, `skip_to()` and index wraparound.
 * Owen-scrambled output is uniform and equidistributed enough to pass the statistics tests
 * the three `reproducibility` golden hashes stay pinned to their constants — if you change the
   sequence on purpose, say so in the PR description and update all three at once
@@ -73,10 +74,9 @@ Docs are Markdown under `docs/`, built with ProperDocs + Material, with an API r
 by Mr.Docs from the headers. To preview locally:
 
 ```bash
-uv tool install properdocs
-uv pip install mkdocs-material          # theme + markdown extensions
-scripts/build-docs.sh                      # Mr.Docs + ProperDocs -> site/
-properdocs serve                        # http://127.0.0.1:8000
+uv tool install properdocs --with properdocs-theme-mkdocs --with mkdocs-material
+scripts/build-docs.sh                   # Mr.Docs + ProperDocs -> site/
+properdocs serve                       # http://127.0.0.1:8000
 ```
 
 `scripts/build-docs.sh` needs the `mrdocs` binary on `PATH` (or `MRDOCS=/path/to/mrdocs`); CI downloads

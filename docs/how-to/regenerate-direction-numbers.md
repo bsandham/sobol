@@ -19,13 +19,14 @@ python3 tools/generate_direction_numbers.py \
     --simd-width 16
 ```
 
-`--simd-width` is the chunk width the table is padded to (16 → 1008 dimensions, so the last SIMD
-chunk is never read out of bounds; padding rows are all zero). If you pad to a different width,
-the header changes but the generated points do not: dimension values never depend on the SIMD
-width of the table.
+`--simd-width` controls how far the generated table is padded. The default pads 1000 dimensions
+to 1008 so the final 16-lane load fits. Entries beyond the generated dimension count are zero.
+For a custom table, choose enough padding for the widest SIMD build you plan to use. The padding
+width does not affect the requested coordinates. The Owen generator derives its bit-reversed
+table from this header at compile time.
 
-The script verifies the recurrence it parses against the Joe–Kuo file (`Verification PASSED`)
-before writing, so a corrupt or truncated download fails loudly:
+After writing the header, the script checks the first ten points in the first three dimensions
+against reference values. A successful run ends with:
 
 ```console
 Generated src/sobol/direction_numbers.hpp: 1000 dims (padded to 1008), 32 bits

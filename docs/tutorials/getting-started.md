@@ -6,7 +6,7 @@
 |---|---|
 | Compiler | GCC 14+ or Clang 18+ (`<experimental/simd>` is part of libstdc++) |
 | Language level | C++23 |
-| Build systems | CMake ≥ 3.25, Bazel ≥ 7 (bzlmod) |
+| Build systems | CMake ≥ 3.25 or Bazelisk with the Bazel version in `.bazelversion` |
 | CPU | x86-64, AArch64 or anything else with a working `std::experimental::simd` |
 
 `-march=native` is added by default for x86-64 test/benchmark builds; turn it off with
@@ -61,9 +61,11 @@ target_link_libraries(app PRIVATE simd_mc_sobol::simd_mc_sobol)
 
 ### Bazel
 
+For a checkout next to your application, add the dependency to your `MODULE.bazel`.
+
 ```python
 bazel_dep(name = "simd_mc_sobol", version = "0.1.0")
-# or, without a registry, use a local_path_override / git_override to this repo
+local_path_override(module_name = "simd_mc_sobol", path = "../sobol")
 ```
 
 ```python
@@ -101,17 +103,19 @@ int main() {
 
 Two things to keep in mind:
 
-* **A point is `padded_dims()` floats, not `num_dims()`.** Dimensions are batched into SIMD
-  chunks, so the row is rounded up to a whole chunk. Trailing lanes are padding — always
-  `0` (or the scrambled image of `0`) — and should be ignored.
-* **`generate()` writes points back to back** with stride `padded_dims()`, so point `i`
-  starts at `pts.data() + i * gen.padded_dims()`.
+* **`generate()` writes padded rows.** Each row occupies `padded_dims()` floats, so point `i`
+  starts at `pts.data() + i * gen.padded_dims()`. Ignore any trailing lanes.
+* **`generate_packed()` writes only the requested coordinates.** Allocate `N * num_dims()`
+  floats for `N` points. Point `i` starts at `pts.data() + i * gen.num_dims()`.
 
 ## Migrating an existing integrator
 
-`Generator::next(float* out)` advances one point and writes `padded_dims()` floats; `reset()`
-and `skip_to(uint32_t)` reproduce or jump to a point index, so a worker can regenerate any
-slice of the sequence without replaying it:
+`next()` advances one point and writes `padded_dims()` floats. `generate_stream()` passes one
+padded row at a time to a callback. The row pointer is valid for the duration of that callback.
+Padded, packed and streaming calls can be mixed on the same generator.
+
+`reset()` returns to point zero. `skip_to()` lets a worker regenerate a slice of the sequence
+without replaying earlier points.
 
 ```cpp
 sobol::Generator<> gen(D, seed);

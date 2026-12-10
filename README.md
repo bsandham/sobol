@@ -10,27 +10,33 @@ with optional Owen scrambling or digital shift.
 
 ```cpp
 #include <sobol/sobol.hpp>
+#include <vector>
 
-sobol::Generator<> gen(64, 0xC0FFEE);           // 64 dims, Owen-scrambled, seeded
-std::vector<float> pts(gen.padded_dims() * N);  // each point occupies padded_dims() floats
-gen.generate(N, pts.data());
+int main() {
+    constexpr std::uint32_t n = 1024;
+    sobol::Generator<> gen(2, 0xC0FFEE);
+    std::vector<float> points(std::size_t(n) * gen.num_dims());
+    gen.generate_packed(n, points.data());
+}
 ```
 
-`padded_dims()` is `num_dims()` rounded up to a whole SIMD chunk; those trailing lanes are
-always `0`/scrambled-zero and can be ignored. Point values for dimensions below `num_dims()`
-are identical on every build, regardless of SIMD width.
+`generate_packed()` writes one row of `num_dims()` coordinates per point. `generate()` writes
+rows of `padded_dims()` floats, rounding up to a whole SIMD chunk. Ignore any trailing lanes.
+Both layouts advance the same sequence, and requested coordinates are independent of SIMD width.
 
 ## Build and test
 
 ```bash
-cmake --preset linux-gcc14-release      # or: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --preset linux-gcc14-release
 cmake --build --preset linux-gcc14-release
 ctest --preset linux-gcc14-release
 ```
 
 Bazel works too: `bazel test //...`
 
-Requires GCC 14 or Clang 18 (C++23 + `<experimental/simd>`), CMake ≥ 3.25.
+Requires GCC 14+ or Clang 18+ with libstdc++ (`<experimental/simd>`) and CMake 3.25+ for CMake
+builds. The [tutorial](docs/tutorials/getting-started.md) also shows how
+to configure CMake without a preset.
 
 ## Documentation
 
@@ -47,8 +53,7 @@ deployed to GitHub Pages by [`docs.yml`](.github/workflows/docs.yml).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Tests: `./build/test_sobol --filter=reproducibility`.
-Benchmarks: `./build/bench_sobol`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [Run the benchmarks](docs/how-to/run-benchmarks.md).
 
 ## License
 

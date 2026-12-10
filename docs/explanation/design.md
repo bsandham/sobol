@@ -17,36 +17,34 @@ where `n ^ (n >> 1)` is the Gray code of `n`. Two consequences shape the whole d
 
 * The `n`-th point is a XOR of direction numbers — no floating point, no accumulation of error,
   and the same result on every machine.
-* Consecutive Gray codes differ in exactly one bit, so advancing from point `n` to `n + 1` is a
-  single XOR. `Generator` keeps the running XOR in `state_` and flips bit
-  `countr_zero(~(index_ - 1))` of the Gray code each step.
+* Consecutive Gray codes differ in exactly one bit. To advance from point `n - 1` to point `n`
+  for `n > 0`, `Generator` XORs direction word `countr_zero(n)` into its running state.
 
-`DIRECTIONS[dim][bit]` is the natural layout for random access (`skip_to`, `scalar_sample`).
-`DIRECTIONS_T[bit][dim]` is the same data transposed, so the direction word for a SIMD chunk of
-dimensions is contiguous and can be loaded with `copy_from(..., element_aligned)`.
+`DIRECTIONS[dim][bit]` serves the single-dimension `scalar_sample()` function.
+`DIRECTIONS_T[bit][dim]` stores one direction word for each dimension contiguously, so random
+access across several dimensions and generator updates can load them together. Owen generator
+updates, including `skip_to()`, use the bit-reversed version of the transposed table.
 
-## Dimensions are batched, points are not
+## Point layout and batching
 
-`std::experimental::simd` lanes hold *dimensions*, not points: with `W = native_simd<uint32_t>::size()`
-one vector holds `W` different dimensions of the same point, and `n_chunks_` such vectors cover
-`num_dims` dimensions. That is why:
+Padded generation uses `W = native_simd<uint32_t>::size()` lanes per chunk. Each lane holds one
+dimension of the point. Packed Owen generation can also fill a vector with coordinates from
+several points.
 
-* `padded_dims()` is `n_chunks() * W` and can exceed `num_dims()` — the tail lanes multiply by
-  zero direction numbers and stay `0`.
-* the output stride of a point is `padded_dims()` floats.
-* point values for dimensions `< num_dims()` are identical on every build, whatever `W` is. The
-  test suite pins this with golden FNV-1a hashes over the first 32 dimensions
-  (`--filter=reproducibility`), which is also what lets the hashes be checked in as constants.
+* `padded_dims()` is `n_chunks() * W` and can exceed `num_dims()`. The trailing lanes are padding.
+* `generate()` uses a stride of `padded_dims()` floats. `generate_packed()` uses `num_dims()`.
+* Point values for dimensions below `num_dims()` are independent of the layout and SIMD width.
+  The reproducibility tests pin values with golden FNV-1a hashes over the first 32 dimensions.
 
 ## Scrambling
 
 `Generator<Mode>` scrambles the raw integer point before conversion:
 
-| Mode | What it does | Cost |
+| Mode | What the generator does | Work before float conversion |
 |---|---|---|
-| `None` | nothing; the raw Sobol sequence | 1 op |
-| `DigitalShift` | XORs each chunk with a per-chunk mask derived from the seed | 1 XOR |
-| `Owen` | applies an Owen scramble in base 2 through the Laine–Karras hash | ~10 ops + 2 bit reversals |
+| `None` | Uses the raw Sobol sequence | State XOR |
+| `DigitalShift` | Applies a fixed seed-derived mask per dimension | State XOR and mask XOR |
+| `Owen` | Applies a base-2 scramble through the Laine–Karras hash | State update, hash and one bit reversal |
 
 Owen scrambling is what makes the sequence safe for *replicated* Monte Carlo: with `Scramble::None`
 two runs of the same integrand see identical points, so variance estimates across runs collapse.
@@ -60,22 +58,31 @@ scramble is applied at the correct (nested) level of the base-2 tree.
 
 ## Batched scrambling
 
-Owen scrambling is a hash per word, so it dominates the cost. `generate()` and
-`generate_stream()` roll the state forward `UNROLL_K = 4` points at a time
-(`generate_owen_K_points_to`), snapshotting the state after each XOR and then scrambling the four
-snapshots — four independent hash chains per chunk, which gives the out-of-order engine enough
-room to overlap them. `generate_stream()` stages those four points in a reusable buffer
-(`stream_staging_`) and hands you a pointer per point, so no output allocation is needed.
+The Owen generator keeps its direction words and state in bit-reversed order. Reversing bits
+commutes with XOR, so the state goes straight into the hash. The result is reversed before float
+conversion. AVX2 uses byte shuffles for the final reversal and uses GFNI when enabled at compile
+time. The standalone `sample_owen()` starts from an unreversed word and reverses it before hashing.
+
+Buffered generation normally processes four aligned point indices at a time. Within each
+group, the three points after the first differ from it by the fixed direction-word XORs
+`V0`, `V0 ^ V1` and `V1`. With AVX2, padded calls use 16-point blocks when the start index is
+a multiple of 16, the request contains at least 64 points and each point needs at most two SIMD
+chunks. The packed 1D path derives eight consecutive states directly
+from their Gray codes. The packed 2D path broadcasts the first pair of coordinates and applies
+precomputed Gray-code XORs to fill four points. Other packed outputs share a vector across
+points when the last chunk has one to four requested coordinates. `generate_stream()` processes
+four points at a time into a reusable buffer and calls the consumer with each padded row in
+sequence.
 
 ## Resolution
 
-`uint_to_float01` builds `1.0f + mantissa` from the top 23 bits of the scrambled word and
-subtracts `1.0f`, so points live in `[0, 1)` with `2^-23` spacing. 2³² points are generated, but
-consecutive points closer than `2^-23` in one dimension are indistinguishable as `float`. If you
-need more, convert from the integer path (`sample_raw`) instead of the `float` one.
+`uint_to_float01` builds `1.0f + mantissa` from the top 23 bits of the word and subtracts
+`1.0f`. Each coordinate has `2^23` possible float values in `[0, 1)` over the `2^32` point
+indices. Use `gray_accumulate()` for the raw 32-bit words if you need a higher-precision
+conversion. `sample_raw()` returns the unscrambled sequence as floats.
 
 ## Table size
 
-The two 32 × 1008 direction tables are ~258 KB of `constexpr` data. They live in the header, so
-each translation unit that includes `sobol.hpp` gets its own copy unless the linker merges the
-sections; include it from a single TU, or keep on using the compiled tests/benchmarks pattern.
+The two 32 × 1008 direction tables contain about 258 KB of `constexpr` data. The Owen generator
+uses an additional 33-row transposed table with bit-reversed words, including a zero row for
+the first point. The compiler can discard tables that a program does not reference.
