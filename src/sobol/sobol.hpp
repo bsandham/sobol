@@ -1,12 +1,17 @@
 #pragma once
 #include "direction_numbers.hpp"
 #include <experimental/simd>
+#include <array>
 #include <cstdint>
 #include <cassert>
+#include <cstring>
 #include <vector>
 #include <bit>
 #include <concepts>
 #include <type_traits>
+#if defined(__AVX2__)
+#include <immintrin.h>
+#endif
 
 namespace sobol {
 
@@ -29,27 +34,86 @@ namespace sobol {
     /// seed-derived mask per chunk, and `Owen` (the default) applies a base-2 Owen
     /// scramble through a Laine-Karras hash: the sequence stays low-discrepancy but is
     /// randomised, which is what replicated Monte Carlo needs.
-    enum class Scramble : uint8_t { None, DigitalShift, Owen };
+    enum class Scramble : uint8_t {
+        None,          ///< Unscrambled Sobol sequence.
+        DigitalShift,  ///< Fixed seed-derived XOR per dimension.
+        Owen           ///< Seeded Laine–Karras scramble.
+    };
+
+    namespace detail {
+        template <typename U>
+        [[gnu::always_inline]]
+        constexpr U reverse_bits_portable(U x) noexcept {
+            x = ((x >> 1) & U(0x55555555u)) | ((x & U(0x55555555u)) << 1);
+            x = ((x >> 2) & U(0x33333333u)) | ((x & U(0x33333333u)) << 2);
+            x = ((x >> 4) & U(0x0F0F0F0Fu)) | ((x & U(0x0F0F0F0Fu)) << 4);
+            x = ((x >> 8) & U(0x00FF00FFu)) | ((x & U(0x00FF00FFu)) << 8);
+            return (x >> 16) | (x << 16);
+        }
+
+        template <typename U>
+        [[gnu::always_inline]]
+        inline U reverse_simd_bits(U x) noexcept {
+#if defined(__AVX2__)
+            if constexpr (U::size() == 8) {
+                const auto bytes = _mm256_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4,
+                    11, 10, 9, 8, 15, 14, 13, 12, 3, 2, 1, 0, 7, 6, 5, 4,
+                    11, 10, 9, 8, 15, 14, 13, 12);
+                const auto input = __builtin_bit_cast(__m256i, x);
+#if defined(__GFNI__)
+                // This matrix maps bit i to bit 7-i within each byte.
+                const auto bits = _mm256_set1_epi64x(static_cast<int64_t>(0x8040201008040201ull));
+                const auto reversed_bytes = _mm256_gf2p8affine_epi64_epi8(input, bits, 0);
+#else
+                const auto nibbles = _mm256_setr_epi8(0, 8, 4, 12, 2, 10, 6, 14,
+                    1, 9, 5, 13, 3, 11, 7, 15, 0, 8, 4, 12, 2, 10, 6, 14,
+                    1, 9, 5, 13, 3, 11, 7, 15);
+                const auto mask = _mm256_set1_epi8(0x0f);
+                const auto lo = _mm256_shuffle_epi8(nibbles, _mm256_and_si256(input, mask));
+                const auto hi = _mm256_shuffle_epi8(nibbles,
+                    _mm256_and_si256(_mm256_srli_epi16(input, 4), mask));
+                const auto reversed_bytes = _mm256_or_si256(_mm256_slli_epi16(lo, 4), hi);
+#endif
+                return __builtin_bit_cast(U, _mm256_shuffle_epi8(reversed_bytes, bytes));
+            }
+#endif
+            return reverse_bits_portable(x);
+        }
+
+        // XOR commutes with reversal. Keeping Owen state in hash input order
+        // removes one reversal from every output without changing the sequence.
+        alignas(64) inline constexpr auto reversed_directions = [] {
+            std::array<std::array<uint32_t, sobol_data::PADDED_DIMS>,
+                sobol_data::NUM_BITS + 1> rows{};
+            for (std::size_t bit = 0; bit < sobol_data::NUM_BITS; ++bit)
+                for (std::size_t dim = 0; dim < sobol_data::PADDED_DIMS; ++dim)
+                    rows[bit][dim] = reverse_bits_portable(sobol_data::DIRECTIONS_T[bit][dim]);
+            return rows; // final zero row for the first point of the sequence
+        }();
+    }
 
     /// Reverse the 32 bits of every lane.
     [[gnu::always_inline]]
     inline UIntV reverse_bits(UIntV x) noexcept {
-        x = ((x >> 1) & UIntV(0x55555555u)) | ((x & UIntV(0x55555555u)) << 1);
-        x = ((x >> 2) & UIntV(0x33333333u)) | ((x & UIntV(0x33333333u)) << 2);
-        x = ((x >> 4) & UIntV(0x0F0F0F0Fu)) | ((x & UIntV(0x0F0F0F0Fu)) << 4);
-        x = ((x >> 8) & UIntV(0x00FF00FFu)) | ((x & UIntV(0x00FF00FFu)) << 8);
-        return (x >> 16) | (x << 16);
+        return detail::reverse_simd_bits(x);
+    }
+
+    namespace detail {
+        [[gnu::always_inline]]
+        inline UIntV lk_hash(UIntV x, UIntV seed, UIntV multiplier) noexcept {
+            x ^= x * UIntV(0x3d20adeau);
+            x += seed;
+            x *= multiplier;
+            x ^= x * UIntV(0x05526c56u);
+            x ^= x * UIntV(0x53a22864u);
+            return x;
+        }
     }
 
     /// Laine-Karras hash: a cheap per-lane scramble kernel.
     [[gnu::always_inline]]
     inline UIntV lk_hash(UIntV x, UIntV seed) noexcept {
-        x ^= x * UIntV(0x3d20adeau);
-        x += seed;
-        x *= (seed >> 16) | UIntV(1u);
-        x ^= x * UIntV(0x05526c56u);
-        x ^= x * UIntV(0x53a22864u);
-        return x;
+        return detail::lk_hash(x, seed, (seed >> 16) | UIntV(1u));
     }
 
     /// Owen-scramble each lane of `val` with the per-lane seed `seed`.
@@ -74,6 +138,7 @@ namespace sobol {
     }
 
     /// Vector holding `base + lane index`.
+    /// @param base Value of the first lane.
     inline UIntV make_iota(uint32_t base) noexcept {
         return UIntV([base](auto i) constexpr { return base + static_cast<uint32_t>(i); });
     }
@@ -90,18 +155,17 @@ namespace sobol {
 
     /// Streaming Sobol generator over `num_dims` dimensions.
     ///
-    /// A point is written as `padded_dims()` floats; lanes past `num_dims()` are padding
-    /// (zero, or the scrambled image of zero) and can be ignored. Values for the real
-    /// dimensions do not depend on the SIMD width of the build, so sequences are
-    /// reproducible across machines and compiler flags.
+    /// `generate_packed()` writes `num_dims()` floats per point. `generate()`, `next()`
+    /// and `generate_stream()` use `padded_dims()` floats per point. Ignore trailing
+    /// padding. Values for requested dimensions are independent of SIMD width.
     template <Scramble Mode = Scramble::Owen>
     class Generator {
     public:
-        /// Points scrambled per state roll in the batched paths.
+        /// Points per block in the four-point Owen kernel and streaming generator.
         static constexpr int UNROLL_K = 4;
 
         /// Construct a generator.
-        /// @param num_dims dimensions in 1..sobol_data::NUM_DIMS; rows are padded to a whole SIMD chunk
+        /// @param num_dims requested dimensions in 1..sobol_data::NUM_DIMS
         /// @param seed scramble seed, ignored by `Scramble::None`
         explicit Generator(uint32_t num_dims, uint32_t seed = 0)
             : num_dims_(num_dims), index_(0)
@@ -129,13 +193,14 @@ namespace sobol {
         }
 
         /// Jump to point `target` with O(log target) direction-number XORs.
+        /// @param target Index of the next point to generate.
         void skip_to(uint32_t target) noexcept {
             if (target == 0) { reset(); return; }
             uint32_t gray = (target - 1) ^ ((target - 1) >> 1);
             for (auto& s : state_) s = UIntV(0u);
             for (uint32_t bit = 0; gray != 0; ++bit, gray >>= 1) {
                 if (!(gray & 1u)) continue;
-                const uint32_t* row = &sobol_data::DIRECTIONS_T[bit][0];
+                const uint32_t* row = direction_row(bit);
                 for (std::size_t i = 0; i < n_chunks_; ++i) {
                     UIntV dir;
                     dir.copy_from(row + i * W, stdx::element_aligned);
@@ -146,42 +211,32 @@ namespace sobol {
         }
 
         /// Advance one point and write `padded_dims()` floats to `out`.
-        void next(float* __restrict__ out) noexcept {
-            if (index_ == 0) {
-                for (std::size_t i = 0; i < n_chunks_; ++i)
-                    scramble_chunk<Mode>(state_[i], oseed(i), xmask(i))
-                    .copy_to(out + i * W, stdx::element_aligned);
-                ++index_;
-                return;
-            }
-            const uint32_t c = static_cast<uint32_t>(std::countr_zero(~(index_ - 1)));
-            const uint32_t* __restrict__ dir_row = &sobol_data::DIRECTIONS_T[c][0];
-            for (std::size_t i = 0; i < n_chunks_; ++i) {
-                UIntV dir;
-                dir.copy_from(dir_row + i * W, stdx::element_aligned);
-                state_[i] ^= dir;
-                scramble_chunk<Mode>(state_[i], oseed(i), xmask(i))
-                    .copy_to(out + i * W, stdx::element_aligned);
-            }
-            ++index_;
-        }
+        /// @param out Buffer with room for `padded_dims()` floats.
+        void next(float* __restrict__ out) noexcept { write_next<false>(out); }
 
         /// Write `n_points` points back to back, stride `padded_dims()` floats.
+        /// @param n_points Number of points to generate.
+        /// @param out Buffer with room for `n_points * padded_dims()` floats.
         void generate(uint32_t n_points, float* __restrict__ out) noexcept {
-            if constexpr (Mode == Scramble::Owen) {
-                generate_owen_to_buffer(n_points, out);
-            }
-            else {
-                const std::size_t stride = n_chunks_ * W;
-                for (uint32_t i = 0; i < n_points; ++i)
-                    next(out + i * stride);
-            }
+            generate_to_buffer<false>(n_points, out);
+        }
+
+        /// Write `n_points` points back to back, stride `num_dims()` floats.
+        /// @param n_points Number of points to generate.
+        /// @param out Buffer with room for `n_points * num_dims()` floats.
+        void generate_packed(uint32_t n_points, float* __restrict__ out) noexcept {
+            if (num_dims_ == padded_dims())
+                generate(n_points, out);
+            else
+                generate_to_buffer<true>(n_points, out);
         }
 
         /// Feed `n_points` points, one at a time, to `consumer`.
         ///
-        /// The pointer handed to the consumer is valid only for the duration of the call;
-        /// copy it if you need to keep the point.
+        /// The row pointer is valid for the duration of each callback. Copy the row
+        /// if you need to keep the point.
+        /// @param n_points Number of points to generate.
+        /// @param consumer Callback that takes a pointer to a row of `padded_dims()` floats.
         template <typename Fn>
             requires std::invocable<Fn&, const float*>
         void generate_stream(uint32_t n_points, Fn&& consumer)
@@ -195,19 +250,21 @@ namespace sobol {
                 float* const stage = stream_staging_.data();
 
                 if (index_ == 0) {
-                    for (std::size_t ci = 0; ci < n_chunks_; ++ci)
-                        scramble_chunk<Mode>(state_[ci], owen_seeds_[ci], UIntV(0u))
-                        .copy_to(stage + ci * W, stdx::element_aligned);
+                    for (std::size_t chunk = 0; chunk < n_chunks_; ++chunk) {
+                        state_[chunk] = UIntV(0u);
+                        scramble_reversed(state_[chunk], owen_seeds_[chunk])
+                            .copy_to(stage + chunk * W, stdx::element_aligned);
+                    }
                     consumer(static_cast<const float*>(stage));
                     ++index_;
                     if (--n_points == 0) return;
                 }
 
                 while (n_points >= uint32_t(UNROLL_K)) {
-                    generate_owen_K_points_to(stage, stride);
+                    generate_owen_stream_block(stage, stride);
                     for (int k = 0; k < UNROLL_K; ++k)
                         consumer(static_cast<const float*>(stage + k * stride));
-                    n_points -= uint32_t(UNROLL_K);
+                    n_points -= UNROLL_K;
                 }
 
                 while (n_points-- > 0) {
@@ -225,20 +282,16 @@ namespace sobol {
             }
         }
 
-        /// Index of the next point to be generated.
+        /// @return Index of the next point to be generated.
         uint32_t index()       const noexcept { return index_; }
-        /// Dimensions requested at construction.
+        /// @return Dimensions requested at construction.
         uint32_t num_dims()    const noexcept { return num_dims_; }
-        /// Row length of a point in floats: `n_chunks() * W`.
+        /// @return Stride of the padded output in floats, equal to `n_chunks() * W`.
         uint32_t padded_dims() const noexcept { return static_cast<uint32_t>(n_chunks_ * W); }
-        /// SIMD vectors needed to cover `num_dims()` dimensions.
+        /// @return Number of SIMD vectors needed to cover `num_dims()` dimensions.
         std::size_t n_chunks() const noexcept { return n_chunks_; }
 
     private:
-        UIntV oseed(std::size_t i) const noexcept {
-            if constexpr (Mode == Scramble::Owen) return owen_seeds_[i];
-            else return UIntV(0u);
-        }
         UIntV xmask(std::size_t i) const noexcept {
             if constexpr (Mode == Scramble::DigitalShift) return xor_masks_[i];
             else return UIntV(0u);
@@ -248,60 +301,358 @@ namespace sobol {
             if (stream_staging_.size() < needed) stream_staging_.resize(needed);
         }
 
-        // Advance state by UNROLL_K points and write each to its own region of
-        // `dst` (K regions, each of size `stride`). Each chunk's K scrambles are
-        // independent, which is what gives the OoO engine room to pipeline.
-        [[gnu::always_inline]]
-        void generate_owen_K_points_to(float* __restrict__ dst,
-            std::size_t stride) noexcept {
-            static_assert(Mode == Scramble::Owen);
-            constexpr int K = UNROLL_K;
-            uint32_t cs[K];
-            for (int k = 0; k < K; ++k)
-                cs[k] = uint32_t(std::countr_zero(~(index_ + uint32_t(k) - 1u)));
-
-            for (std::size_t ci = 0; ci < n_chunks_; ++ci) {
-                // Roll state forward K steps, snapshotting after each XOR.
-                UIntV snaps[K];
-                UIntV cur = state_[ci];
-                for (int k = 0; k < K; ++k) {
-                    UIntV dir;
-                    dir.copy_from(&sobol_data::DIRECTIONS_T[cs[k]][ci * W],
-                        stdx::element_aligned);
-                    cur = cur ^ dir;
-                    snaps[k] = cur;
-                }
-                state_[ci] = cur;
-                for (int k = 0; k < K; ++k)
-                    scramble_chunk<Mode>(snaps[k], owen_seeds_[ci], UIntV(0u))
-                    .copy_to(dst + k * stride + ci * W, stdx::element_aligned);
-            }
-
-            index_ += K;
+        static const uint32_t* direction_row(uint32_t bit) noexcept {
+            if constexpr (Mode == Scramble::Owen)
+                return detail::reversed_directions[bit].data();
+            else
+                return sobol_data::DIRECTIONS_T[bit];
         }
 
-        void generate_owen_to_buffer(uint32_t n_points,
-            float* __restrict__ out) noexcept {
-            static_assert(Mode == Scramble::Owen);
-            if (n_points == 0) return;
-            const std::size_t stride = n_chunks_ * W;
+        [[gnu::always_inline]]
+        static inline FloatV scramble_reversed(UIntV state, UIntV seed) noexcept {
+            return uint_to_float01(reverse_bits(lk_hash(state, seed)));
+        }
 
-            if (index_ == 0) {
-                for (std::size_t ci = 0; ci < n_chunks_; ++ci)
-                    scramble_chunk<Mode>(state_[ci], owen_seeds_[ci], UIntV(0u))
-                    .copy_to(out + ci * W, stdx::element_aligned);
-                out += stride;
-                ++index_;
-                if (--n_points == 0) return;
+        template <bool Packed>
+        static void store_chunk(FloatV value, float* out, std::size_t lanes) noexcept {
+            if constexpr (Packed) {
+                const FloatV positions([](auto lane) { return float(lane); });
+                stdx::where(positions < FloatV(float(lanes)), value).copy_to(out, stdx::element_aligned);
+            } else {
+                value.copy_to(out, stdx::element_aligned);
+            }
+        }
+
+        template <bool Packed>
+        void write_next(float* __restrict__ out) noexcept {
+            const bool first = index_ == 0;
+            const auto* row = first ? nullptr : direction_row(uint32_t(std::countr_zero(index_)));
+            for (std::size_t chunk = 0; chunk < n_chunks_; ++chunk) {
+                const std::size_t offset = chunk * W;
+                if (first) {
+                    state_[chunk] = UIntV(0u);
+                } else {
+                    UIntV direction;
+                    direction.copy_from(row + offset, stdx::element_aligned);
+                    state_[chunk] ^= direction;
+                }
+                FloatV value;
+                if constexpr (Mode == Scramble::Owen)
+                    value = scramble_reversed(state_[chunk], owen_seeds_[chunk]);
+                else
+                    value = scramble_chunk<Mode>(state_[chunk], UIntV(0u), xmask(chunk));
+                if constexpr (Packed) {
+                    if (num_dims_ - offset < W) {
+                        store_chunk<true>(value, out + offset, num_dims_ - offset);
+                        continue;
+                    }
+                }
+                store_chunk<false>(value, out + offset, W);
+            }
+            ++index_;
+        }
+
+        template <bool Packed>
+        void generate_to_buffer(uint32_t n_points, float* __restrict__ out) noexcept {
+            const std::size_t stride = Packed ? num_dims_ : padded_dims();
+            if constexpr (Mode == Scramble::Owen) {
+                if constexpr (Packed) {
+#if defined(__AVX2__)
+                    if constexpr (W == 8) {
+                        if (num_dims_ == 1 && n_points >= W)
+                            return generate_owen_1d(n_points, out);
+                        if (num_dims_ == 2 && n_points >= W)
+                            return generate_owen_2d(n_points, out);
+                        switch (num_dims_ % W) {
+                        case 1: return generate_owen_buffer<true, 1>(n_points, out, stride);
+                        case 2: return generate_owen_buffer<true, 2>(n_points, out, stride);
+                        case 3: return generate_owen_buffer<true, 3>(n_points, out, stride);
+                        case 4: return generate_owen_buffer<true, 4>(n_points, out, stride);
+                        }
+                    }
+#endif
+                }
+#if defined(__AVX2__)
+                if constexpr (!Packed && W == 8) {
+                    if (n_points >= 64 && n_chunks_ <= 2 && index_ % 16 == 0) {
+                        const uint32_t bulk = n_points - n_points % 16;
+                        generate_owen_16(bulk, out, stride);
+                        if (n_points == bulk) return;
+                        n_points -= bulk;
+                        out += bulk * stride;
+                    }
+                }
+#endif
+                generate_owen_buffer<Packed>(n_points, out, stride);
+            } else {
+                for (uint32_t i = 0; i < n_points; ++i)
+                    write_next<Packed>(out + i * stride);
+            }
+        }
+
+#if defined(__AVX2__)
+        void generate_owen_1d(uint32_t n_points, float* __restrict__ out) noexcept {
+            constexpr auto block = uint32_t(W);
+            const UIntV seed{uint32_t(owen_seeds_[0][0])};
+            const UIntV multiplier = (seed >> 16) | UIntV(1u);
+            const uint32_t bulk = n_points / block * block;
+            UIntV indices = make_iota(index_);
+            for (uint32_t i = 0; i < bulk; i += block) {
+                // In the first dimension the reversed direction words are 1 << bit.
+                const UIntV gray = indices ^ (indices >> 1);
+                uint_to_float01(reverse_bits(detail::lk_hash(gray, seed, multiplier)))
+                    .copy_to(out + i, stdx::element_aligned);
+                indices += UIntV(block);
             }
 
+            // Update the full chunk once so a later padded call sees the same state.
+            const uint32_t previous = index_ - 1;
+            const uint32_t last = index_ + bulk - 1;
+            const uint32_t old_gray = index_ == 0 ? 0 : previous ^ (previous >> 1);
+            UIntV state = index_ == 0 ? UIntV(0u) : state_[0];
+            uint32_t flips = old_gray ^ last ^ (last >> 1);
+            for (; flips != 0; flips &= flips - 1)
+                state ^= load_direction(direction_row(uint32_t(std::countr_zero(flips))));
+            state_[0] = state;
+            index_ += bulk;
+            for (uint32_t i = bulk; i < n_points; ++i)
+                write_next<true>(out + i);
+        }
+
+        template <typename U = UIntV>
+        void generate_owen_2d(uint32_t n_points, float* __restrict__ out) noexcept {
+            constexpr auto block = uint32_t(W / 2);
+            while (index_ % block != 0) {
+                write_next<true>(out);
+                out += 2;
+                --n_points;
+            }
+
+            const auto repeat_pair = [](U value) {
+                return __builtin_bit_cast(U, _mm256_broadcastq_epi64(
+                    _mm256_castsi256_si128(__builtin_bit_cast(__m256i, value))));
+            };
+            const U seed = repeat_pair(owen_seeds_[0]);
+            const U multiplier = (seed >> 16) | U(1u);
+            const U offsets([](auto lane) {
+                constexpr auto point = lane / 2;
+                constexpr auto dim = lane % 2;
+                constexpr auto v0 = detail::reversed_directions[0][dim];
+                constexpr auto v1 = detail::reversed_directions[1][dim];
+                constexpr auto gray = point ^ (point >> 1);
+                return ((gray & 1) ? v0 : 0u) ^ ((gray & 2) ? v1 : 0u);
+            });
+            const U last_offset = load_direction(direction_row(1));
+            U state = state_[0];
+            uint32_t index = index_;
+            while (n_points >= block) {
+                if (index == 0)
+                    state = U(0u);
+                else
+                    state ^= load_direction(direction_row(uint32_t(std::countr_zero(index))));
+                const U points = repeat_pair(state) ^ offsets;
+                uint_to_float01(reverse_bits(detail::lk_hash(points, seed, multiplier)))
+                    .copy_to(out, stdx::element_aligned);
+                state ^= last_offset;
+                index += block;
+                out += W;
+                n_points -= block;
+            }
+            state_[0] = state;
+            index_ = index;
+            for (uint32_t i = 0; i < n_points; ++i)
+                write_next<true>(out + i * 2);
+        }
+#endif
+
+        template <bool Packed, std::size_t Tail = 0>
+        void generate_owen_buffer(uint32_t n_points, float* __restrict__ out,
+            std::size_t stride) noexcept {
+            const std::size_t full_chunks = Packed ? num_dims_ / W : n_chunks_;
+            while (n_points != 0 && index_ % UNROLL_K != 0) {
+                write_next<Packed>(out);
+                out += stride;
+                --n_points;
+            }
             while (n_points >= uint32_t(UNROLL_K)) {
-                generate_owen_K_points_to(out, stride);
+                generate_owen_block<Packed, Tail>(out, stride, full_chunks);
                 out += uint32_t(UNROLL_K) * stride;
                 n_points -= uint32_t(UNROLL_K);
             }
+            while (n_points-- > 0) {
+                write_next<Packed>(out);
+                out += stride;
+            }
+        }
 
-            while (n_points-- > 0) { next(out); out += stride; }
+        static UIntV load_direction(const uint32_t* row) noexcept {
+            UIntV direction;
+            if constexpr (sobol_data::PADDED_DIMS * sizeof(uint32_t) % stdx::memory_alignment_v<UIntV> == 0)
+                direction.copy_from(row, stdx::vector_aligned);
+            else
+                direction.copy_from(row, stdx::element_aligned);
+            return direction;
+        }
+
+        // Preserve the stream's four-point callback groups at any starting index.
+        void generate_owen_stream_block(float* out, std::size_t stride) noexcept {
+            std::array<const uint32_t*, UNROLL_K> directions;
+            for (uint32_t point = 0; point < UNROLL_K; ++point) {
+                const uint32_t index = index_ + point;
+                // At wraparound the last direction word takes the state back to zero.
+                const auto bit = index == 0 ? sobol_data::NUM_BITS - 1 : uint32_t(std::countr_zero(index));
+                directions[point] = direction_row(bit);
+            }
+            for (std::size_t chunk = 0; chunk < n_chunks_; ++chunk) {
+                const std::size_t offset = chunk * W;
+                std::array<UIntV, UNROLL_K> points;
+                UIntV state = state_[chunk];
+                for (std::size_t point = 0; point < UNROLL_K; ++point) {
+                    state ^= load_direction(directions[point] + offset);
+                    points[point] = state;
+                }
+                state_[chunk] = state;
+                for (std::size_t point = 0; point < UNROLL_K; ++point)
+                    scramble_reversed(points[point], owen_seeds_[chunk])
+                        .copy_to(out + point * stride + offset, stdx::element_aligned);
+            }
+            index_ += UNROLL_K;
+        }
+
+        // At an index divisible by four, the following three points differ
+        // from the first by fixed Gray-code XORs: V0, V0^V1, V1.
+        template <bool Packed, std::size_t Tail = 0>
+        [[gnu::always_inline]]
+        inline void generate_owen_block(float* __restrict__ out, std::size_t stride,
+            std::size_t full_chunks) noexcept {
+            const auto* first_direction = direction_row(uint32_t(std::countr_zero(index_)));
+            if (index_ == 0)
+                for (auto& state : state_) state = UIntV(0u);
+
+            for (std::size_t chunk = 0; chunk < full_chunks; ++chunk) {
+                const std::size_t offset = chunk * W;
+                write_owen_chunk<false>(chunk, first_direction, out + offset, stride);
+            }
+            if constexpr (Packed) {
+                if constexpr (Tail != 0)
+                    write_packed_owen_tail<Tail>(full_chunks, first_direction, out + full_chunks * W, stride);
+                else if (full_chunks != n_chunks_)
+                    write_owen_chunk<true>(full_chunks, first_direction, out + full_chunks * W, stride);
+            }
+            index_ += UNROLL_K;
+        }
+
+        // With one or two SIMD chunks, a longer aligned block amortises the
+        // boundary direction lookup and state update across more points.
+        void generate_owen_16(uint32_t n_points, float* __restrict__ out, std::size_t stride) noexcept {
+            constexpr uint32_t block = 16;
+            while (n_points != 0) {
+                const auto* direction = direction_row(uint32_t(std::countr_zero(index_)));
+                if (index_ == 0)
+                    for (auto& state : state_) state = UIntV(0u);
+
+                for (std::size_t chunk = 0; chunk < n_chunks_; ++chunk) {
+                    const auto offset = chunk * W;
+                    const UIntV first = state_[chunk] ^ load_direction(direction + offset);
+                    // Gray(15) is 8, so the last point differs by direction 3.
+                    state_[chunk] = first ^ load_direction(direction_row(3) + offset);
+                    write_owen_block_points<block>(first, owen_seeds_[chunk], offset, out + offset, stride);
+                }
+                index_ += block;
+                out += block * stride;
+                n_points -= block;
+            }
+        }
+
+        template <uint32_t BlockSize>
+        [[gnu::always_inline]]
+        static void write_owen_block_points(UIntV first, UIntV seed, std::size_t offset,
+            float* __restrict__ out, std::size_t stride) noexcept {
+            if constexpr (BlockSize == UNROLL_K) {
+                const UIntV flip = load_direction(direction_row(0) + offset);
+                const UIntV last = first ^ load_direction(direction_row(1) + offset);
+                scramble_reversed(first, seed).copy_to(out, stdx::element_aligned);
+                scramble_reversed(first ^ flip, seed).copy_to(out + stride, stdx::element_aligned);
+                scramble_reversed(last ^ flip, seed).copy_to(out + 2 * stride, stdx::element_aligned);
+                scramble_reversed(last, seed).copy_to(out + 3 * stride, stdx::element_aligned);
+            } else {
+                // The Gray code of the midpoint has its two highest bits set.
+                constexpr auto bit = std::countr_zero(BlockSize) - 1;
+                const UIntV middle = first ^ load_direction(direction_row(bit) + offset)
+                    ^ load_direction(direction_row(bit - 1) + offset);
+                write_owen_block_points<BlockSize / 2>(first, seed, offset, out, stride);
+                write_owen_block_points<BlockSize / 2>(middle, seed, offset,
+                    out + BlockSize / 2 * stride, stride);
+            }
+        }
+
+        template <bool Partial>
+        [[gnu::always_inline]]
+        inline void write_owen_chunk(std::size_t chunk, const uint32_t* first_direction,
+            float* __restrict__ out, std::size_t stride) noexcept {
+            const std::size_t offset = chunk * W;
+            const UIntV first = state_[chunk] ^ load_direction(first_direction + offset);
+            const UIntV flip = load_direction(direction_row(0) + offset);
+            const UIntV last = first ^ load_direction(direction_row(1) + offset);
+            state_[chunk] = last;
+            const UIntV seed = owen_seeds_[chunk];
+            const auto lanes = num_dims_ - offset;
+            store_chunk<Partial>(scramble_reversed(first, seed), out, lanes);
+            store_chunk<Partial>(scramble_reversed(first ^ flip, seed), out + stride, lanes);
+            store_chunk<Partial>(scramble_reversed(last ^ flip, seed), out + 2 * stride, lanes);
+            store_chunk<Partial>(scramble_reversed(last, seed), out + 3 * stride, lanes);
+        }
+
+        template <std::size_t Tail, typename U = UIntV>
+        [[gnu::always_inline]]
+        inline void write_packed_owen_tail(std::size_t chunk, const uint32_t* first_direction,
+            float* __restrict__ out, std::size_t stride) noexcept {
+#if defined(__AVX2__)
+            static_assert(U::size() == 8);
+            constexpr std::size_t points_per_vector = Tail <= 2 ? 4 : 2;
+            constexpr std::size_t group_size = points_per_vector * Tail;
+            const std::size_t offset = chunk * W;
+            const U first = state_[chunk] ^ load_direction(first_direction + offset);
+            const U dir0 = load_direction(direction_row(0) + offset);
+            const U dir1 = load_direction(direction_row(1) + offset);
+            state_[chunk] = first ^ dir1;
+
+            const U lanes([](auto lane) { return uint32_t(lane % Tail); });
+            const auto repeat = [&](U value) {
+                return __builtin_bit_cast(U, _mm256_permutevar8x32_epi32(
+                    __builtin_bit_cast(__m256i, value), __builtin_bit_cast(__m256i, lanes)));
+            };
+            const U seed = repeat(owen_seeds_[chunk]);
+            const U delta0 = repeat(dir0) & U([](auto lane) {
+                constexpr auto point = lane / Tail;
+                return point == 1 || point == 2 ? ~0u : 0u;
+            });
+            U low = repeat(first) ^ delta0;
+            if constexpr (points_per_vector == 4) {
+                low ^= repeat(dir1) & U([](auto lane) {
+                    return lane / Tail >= 2 ? ~0u : 0u;
+                });
+            }
+            const auto store = [&](FloatV value, float* dest) {
+                if (stride == Tail) {
+                    if constexpr (group_size == W) {
+                        value.copy_to(dest, stdx::element_aligned);
+                    } else {
+                        float values[W];
+                        value.copy_to(values, stdx::element_aligned);
+                        std::memcpy(dest, values, group_size * sizeof(float));
+                    }
+                } else {
+                    float values[W];
+                    value.copy_to(values, stdx::element_aligned);
+                    for (std::size_t point = 0; point < points_per_vector; ++point)
+                        std::memcpy(dest + point * stride, values + point * Tail, Tail * sizeof(float));
+                }
+            };
+            store(scramble_reversed(low, seed), out);
+            if constexpr (points_per_vector == 2)
+                store(scramble_reversed(low ^ repeat(dir0 ^ dir1), seed), out + 2 * stride);
+#endif
         }
 
         uint32_t num_dims_, index_;
@@ -313,6 +664,8 @@ namespace sobol {
     };
 
     /// Raw (unscrambled) Sobol word for point `n`, dimensions [dim_start, dim_start + W).
+    /// @param n Point index.
+    /// @param dim_start First dimension, with room for `W` entries in the direction table.
     [[gnu::always_inline]]
     inline UIntV gray_accumulate(uint32_t n, uint32_t dim_start) noexcept {
         uint32_t gray = n ^ (n >> 1);
@@ -327,17 +680,25 @@ namespace sobol {
     }
 
     /// Owen-scrambled point `n` for W dimensions starting at `dim_start`.
+    /// @param n Point index.
+    /// @param dim_start First dimension, with room for `W` entries in the direction table.
+    /// @param seed Scramble seed.
     inline FloatV sample_owen(uint32_t n, uint32_t dim_start, uint32_t seed) noexcept {
         return uint_to_float01(owen_scramble(
             gray_accumulate(n, dim_start), derive_seeds(UIntV(seed), make_iota(dim_start))));
     }
 
     /// Unscrambled point `n` for W dimensions starting at `dim_start`.
+    /// @param n Point index.
+    /// @param dim_start First dimension, with room for `W` entries in the direction table.
     inline FloatV sample_raw(uint32_t n, uint32_t dim_start) noexcept {
         return uint_to_float01(gray_accumulate(n, dim_start));
     }
 
     /// Unscrambled point `n` for one dimension, without SIMD.
+    /// @param n Point index.
+    /// @param dim Zero-based dimension index.
+    /// @return Unscrambled coordinate in `[0, 1)`.
     inline float scalar_sample(uint32_t n, uint32_t dim) noexcept {
         uint32_t gray = n ^ (n >> 1), result = 0;
         for (uint32_t bit = 0; gray != 0; ++bit, gray >>= 1)

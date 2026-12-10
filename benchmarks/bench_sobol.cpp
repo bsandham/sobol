@@ -77,6 +77,19 @@ static BenchResult bench_mt19937(uint32_t dims, uint32_t n_points,
     return run_bench(reps, double(n_points) * dims, fn);
 }
 
+static BenchResult bench_owen_batch(uint32_t dims, uint32_t n_points, uint32_t reps, bool packed) {
+    Generator<> gen(dims, 42);
+    std::vector<float> points(std::size_t(n_points) * (packed ? dims : gen.padded_dims()));
+    return run_bench(reps, double(n_points) * dims, [&] {
+        gen.reset();
+        if (packed)
+            gen.generate_packed(n_points, points.data());
+        else
+            gen.generate(n_points, points.data());
+        asm volatile("" : : "r"(points.data()) : "memory");
+    });
+}
+
 static BenchResult bench_random_access_free_fn(uint32_t n_points,
     uint32_t reps) {
     volatile float sink = 0;
@@ -124,6 +137,15 @@ int main(int, char**) {
         for (uint32_t D : {8u, 32u, 128u, 512u, 1000u})
             print_row("Owen",
                 bench_generator<Scramble::Owen>(D, N, REPS), N, D);
+    }
+
+    {
+        constexpr uint32_t N = 1u << 15, REPS = 7;
+        std::printf("\n[buffered Owen throughput by output layout]\n");
+        for (uint32_t D : {1u, 2u, 3u, 4u, 8u, 9u, 16u, 17u, 64u, 120u}) {
+            print_row("Owen padded", bench_owen_batch(D, N, REPS, false), N, D);
+            print_row("Owen packed", bench_owen_batch(D, N, REPS, true), N, D);
+        }
     }
 
     {

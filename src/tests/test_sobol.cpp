@@ -215,22 +215,22 @@ TEST(correctness, reset_reproduces_fresh_sequence) {
 }
 
 TEST(correctness, batch_generate_matches_sequential) {
-    // Remainder counts exercise the three regions of
-    // generate_owen_to_buffer — the index_ == 0 prologue, the UNROLL_K
-    // block loop and the trailing tail — none of which a multiple of 4
-    // alone distinguishes.
-    constexpr uint32_t D = 16;
-    for (uint32_t N : {0u, 1u, 2u, 3u, 5u, 6u, 7u, 9u, 64u, 65u}) {
-        Generator<Scramble::Owen> g1(D, 42), g2(D, 42);
-        const std::size_t stride = g1.padded_dims();
-        std::vector<float> seq(stride), batch(N * stride);
-        g2.generate(N, batch.data());
-        for (uint32_t i = 0; i < N; ++i) {
-            g1.next(seq.data());
-            for (uint32_t d = 0; d < D; ++d)
-                CHECK(seq[d] == batch[i * stride + d],
-                    "N=%u i=%u d=%u seq=%.8f batch=%.8f",
-                    N, i, d, seq[d], batch[i * stride + d]);
+    for (uint32_t dims : {8u, 16u, 32u}) {
+        for (uint32_t start : {0u, 16u, 17u, 0xfffffff0u}) {
+            for (uint32_t count : {0u, 1u, 2u, 3u, 5u, 6u, 7u, 9u, 15u, 16u, 17u, 31u, 32u, 33u, 63u, 64u, 65u}) {
+                Generator<> sequential(dims, 42), batched(dims, 42);
+                sequential.skip_to(start);
+                batched.skip_to(start);
+                const auto stride = batched.padded_dims();
+                std::vector<float> point(stride), batch(count * stride);
+                batched.generate(count, batch.data());
+                for (uint32_t i = 0; i < count; ++i) {
+                    sequential.next(point.data());
+                    CHECK(std::equal(point.begin(), point.end(), batch.begin() + i * stride),
+                        "batch parity for dims=%u start=%u count=%u point=%u", dims, start, count, i);
+                }
+                CHECK(batched.index() == sequential.index(), "batch index parity for dims=%u", dims);
+            }
         }
     }
 }
@@ -239,9 +239,11 @@ TEST(correctness, batch_generate_matches_sequential) {
 // blocks, tail via next()): it must agree with generate() point for point,
 // including the first-point special case and the K-block boundaries.
 template <Scramble Mode>
-static void check_generate_stream_matches_batch(uint32_t n_points, uint32_t seed) {
-    constexpr uint32_t D = 16;
+static void check_generate_stream_matches_batch(uint32_t n_points, uint32_t seed,
+    uint32_t D = 16, uint32_t start = 0) {
     Generator<Mode> g1(D, seed), g2(D, seed);
+    g1.skip_to(start);
+    g2.skip_to(start);
     const std::size_t stride = g1.padded_dims();
     std::vector<float> batch(n_points * stride);
     g1.generate(n_points, batch.data());
@@ -266,6 +268,48 @@ TEST(correctness, generate_stream_matches_batch) {
         check_generate_stream_matches_batch<Scramble::DigitalShift>(n_points, 42);
         check_generate_stream_matches_batch<Scramble::Owen>(n_points, 42);
     }
+    check_generate_stream_matches_batch<Scramble::Owen>(17, 42, 2, 0xfffffffau);
+}
+
+template <Scramble Mode>
+static void check_packed_matches_next() {
+    for (uint32_t dims : {1u, 2u, 3u, 4u, 5u, 7u, 8u, 9u, 10u, 11u, 12u,
+                          15u, 16u, 17u, 19u, 23u, 64u, 120u, 1000u}) {
+        for (uint32_t start : {0u, 1u, 3u, 17u, 0x80000001u, 0xffffffe8u, 0xfffffffau}) {
+            Generator<Mode> packed(dims, 0xa1b2c3d4u), sequential(dims, 0xa1b2c3d4u);
+            packed.skip_to(start);
+            sequential.skip_to(start);
+            const auto stride = packed.padded_dims();
+            std::vector<float> point(stride), padded(5 * stride);
+            for (uint32_t count : {0u, 1u, 4u, 8u, 9u, 16u, 33u, 257u}) {
+                std::vector<float> result(count * dims + 2, -1.0f);
+                packed.generate_packed(count, result.data() + 1);
+                CHECK(result.front() == -1.0f && result.back() == -1.0f,
+                    "packed buffer overrun for dims=%u count=%u", dims, count);
+                bool matches = true;
+                for (uint32_t i = 0; i < count; ++i) {
+                    sequential.next(point.data());
+                    matches &= std::equal(point.begin(), point.begin() + dims,
+                        result.begin() + 1 + i * dims);
+                }
+                CHECK(matches, "packed parity for dims=%u start=%u count=%u", dims, start, count);
+
+                packed.generate(5, padded.data());
+                for (uint32_t i = 0; i < 5; ++i) {
+                    sequential.next(point.data());
+                    CHECK(std::equal(point.begin(), point.end(), padded.begin() + i * stride),
+                        "padded parity after packed generation for dims=%u start=%u", dims, start);
+                }
+                CHECK(packed.index() == sequential.index(), "index parity for dims=%u", dims);
+            }
+        }
+    }
+}
+
+TEST(correctness, packed_matches_next_and_preserves_state) {
+    check_packed_matches_next<Scramble::None>();
+    check_packed_matches_next<Scramble::DigitalShift>();
+    check_packed_matches_next<Scramble::Owen>();
 }
 
 // generate(0) / generate_stream(0) must be no-ops: no points emitted, no
