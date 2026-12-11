@@ -177,16 +177,26 @@ TEST(correctness, power_of_two_index_boundary) {
     }
 }
 
-TEST(correctness, skip_to_matches_sequential) {
-    Generator<Scramble::None> g1(16), g2(16);
+template <Scramble Mode>
+static void check_skip_to_matches_sequential(uint32_t seed) {
+    Generator<Mode> g1(16, seed), g2(16, seed);
     std::vector<float> p1(g1.padded_dims()), p2(g2.padded_dims());
     for (uint32_t i = 0; i < 50; ++i) g1.next(p1.data());
     g2.skip_to(50);
     for (uint32_t i = 0; i < 20; ++i) {
         g1.next(p1.data()); g2.next(p2.data());
         for (uint32_t d = 0; d < 16; ++d)
-            CHECK_NEAR(p1[d], p2[d], 1e-7, "i=%u d=%u", i + 50, d);
+            CHECK_NEAR(p1[d], p2[d], 1e-7, "mode=%d i=%u d=%u", int(Mode), i + 50, d);
     }
+}
+
+TEST(correctness, skip_to_matches_sequential) {
+    // skip_to rebuilds only state_ from the direction numbers, leaving the
+    // Owen seeds / digital-shift masks untouched, so a seed/state mix-up in a
+    // scrambled mode would pass a None-only test.
+    check_skip_to_matches_sequential<Scramble::None>(0);
+    check_skip_to_matches_sequential<Scramble::DigitalShift>(42);
+    check_skip_to_matches_sequential<Scramble::Owen>(42);
 }
 
 TEST(correctness, skip_to_zero_equals_fresh) {
