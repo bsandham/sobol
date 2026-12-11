@@ -38,6 +38,28 @@ Requires GCC 14+ or Clang 18+ with libstdc++ (`<experimental/simd>`) and CMake 3
 builds. The [tutorial](docs/tutorials/getting-started.md) also shows how
 to configure CMake without a preset.
 
+## Install and consume
+
+Download the header archive from [GitHub Releases](https://github.com/bsandham/sobol/releases)
+and extract it to an installation prefix. To install from a source checkout:
+
+```bash
+cmake -S . -B build
+cmake --install build --prefix /path/to/prefix
+```
+
+Set `CMAKE_PREFIX_PATH` to that prefix and link the exported target:
+
+```cmake
+find_package(simd_mc_sobol CONFIG REQUIRED)
+target_link_libraries(your_target PRIVATE simd_mc_sobol::simd_mc_sobol)
+```
+
+`cpack --config build/CPackConfig.cmake -B dist` creates the same archive and
+its SHA-256 checksum. CI extracts the archive and builds a standalone consumer.
+Pushing a `v<version>` tag matching the CMake project version publishes the
+tested archive after the CMake and Bazel jobs pass.
+
 ## Documentation
 
 | | |

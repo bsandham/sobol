@@ -43,8 +43,18 @@ configure_package_config_file(cmake/simd_mc_sobolConfig.cmake.in
     INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/simd_mc_sobol)
 write_basic_package_version_file(
     ${CMAKE_CURRENT_BINARY_DIR}/simd_mc_sobolConfigVersion.cmake
-    COMPATIBILITY SameMajorVersion)
+    COMPATIBILITY SameMajorVersion
+    ARCH_INDEPENDENT)
 install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/simd_mc_sobolConfig.cmake
     ${CMAKE_CURRENT_BINARY_DIR}/simd_mc_sobolConfigVersion.cmake
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/simd_mc_sobol)
+
+install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/simd_mc_sobol)
+
+if(PROJECT_IS_TOP_LEVEL)
+    set(CPACK_GENERATOR TGZ)
+    set(CPACK_PACKAGE_FILE_NAME "simd_mc_sobol-${PROJECT_VERSION}-headers")
+    set(CPACK_PACKAGE_CHECKSUM SHA256)
+    include(CPack)
+endif()

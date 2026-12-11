@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -37,8 +38,13 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
-      - name: Install
-        run: cmake --install build --prefix "$PWD/prefix"
+      - name: Package
+        run: cpack --config build/CPackConfig.cmake -B dist
+
+      - name: Extract package
+        run: |
+          mkdir prefix
+          tar -xzf dist/simd_mc_sobol-*-headers.tar.gz -C prefix --strip-components=1
 
       - name: Consume installed package
         run: |
@@ -59,9 +65,17 @@ jobs:
               return gen.index() == 1 ? 0 : 1;
           }
           EOF
-          cmake -S . -B build -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/prefix"
+          cmake -S . -B build -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/prefix" -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
           cmake --build build
           ./build/consumer
+
+      - name: Upload distribution
+        if: matrix.cxx == 'g++-14'
+        uses: actions/upload-artifact@v4
+        with:
+          name: simd_mc_sobol-headers
+          path: dist/simd_mc_sobol-*-headers.tar.gz*
+          if-no-files-found: error
 
   bazel:
     name: Bazel
@@ -86,3 +100,24 @@ jobs:
 
       - name: Build benchmark
         run: bazel build -c opt //:bench_sobol
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [cmake, bazel]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: simd_mc_sobol-headers
+
+      - name: Publish tested archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="simd_mc_sobol-${GITHUB_REF_NAME#v}-headers.tar.gz"
+          test -f "$archive"
+          sha256sum -c "$archive.sha256"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes "$archive" "$archive.sha256"
