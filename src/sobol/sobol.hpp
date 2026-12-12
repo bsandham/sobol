@@ -80,6 +80,15 @@ namespace sobol {
             return reverse_bits_portable(x);
         }
 
+        // XOR only the mantissa. The exponent stays fixed throughout the recurrence.
+        alignas(64) inline constexpr auto mantissa_directions = [] {
+            std::array<std::array<uint32_t, sobol_data::PADDED_DIMS>, sobol_data::NUM_BITS> rows{};
+            for (std::size_t bit = 0; bit < rows.size(); ++bit)
+                for (std::size_t d = 0; d < rows[bit].size(); ++d)
+                    rows[bit][d] = sobol_data::DIRECTIONS_T[bit][d] >> 9;
+            return rows;
+        }();
+
         // XOR commutes with reversal. Keeping Owen state in hash input order
         // removes one reversal from every output without changing the sequence.
         alignas(64) inline constexpr auto reversed_directions = [] {
@@ -180,16 +189,18 @@ namespace sobol {
                     owen_seeds_[i] = derive_seeds(UIntV(seed), make_iota(uint32_t(i * W)));
             }
             if constexpr (Mode == Scramble::DigitalShift) {
-                xor_masks_.resize(n_chunks_);
+                initial_.resize(n_chunks_);
                 for (std::size_t i = 0; i < n_chunks_; ++i)
-                    xor_masks_[i] = derive_seeds(UIntV(seed ^ 0xDEADBEEFu), make_iota(uint32_t(i * W)));
+                    initial_[i] = UIntV(0x3f800000u) |
+                        (derive_seeds(UIntV(seed ^ 0xDEADBEEFu), make_iota(uint32_t(i * W))) >> 9);
+                reset();
             }
         }
 
         /// Restart at point 0, keeping the seed.
         void reset() noexcept {
             index_ = 0;
-            for (auto& s : state_) s = UIntV(0u);
+            for (std::size_t i = 0; i < n_chunks_; ++i) state_[i] = initial_state(i);
         }
 
         /// Jump to point `target` with O(log target) direction-number XORs.
@@ -197,7 +208,7 @@ namespace sobol {
         void skip_to(uint32_t target) noexcept {
             if (target == 0) { reset(); return; }
             uint32_t gray = (target - 1) ^ ((target - 1) >> 1);
-            for (auto& s : state_) s = UIntV(0u);
+            reset();
             for (; gray; gray &= gray - 1) {
                 const uint32_t* row = direction_row(std::countr_zero(gray));
                 for (std::size_t i = 0; i < n_chunks_; ++i) {
@@ -291,8 +302,8 @@ namespace sobol {
         std::size_t n_chunks() const noexcept { return n_chunks_; }
 
     private:
-        UIntV xmask(std::size_t i) const noexcept {
-            if constexpr (Mode == Scramble::DigitalShift) return xor_masks_[i];
+        UIntV initial_state(std::size_t i) const noexcept {
+            if constexpr (Mode == Scramble::DigitalShift) return initial_[i];
             else return UIntV(0u);
         }
 
@@ -303,6 +314,8 @@ namespace sobol {
         static const uint32_t* direction_row(uint32_t bit) noexcept {
             if constexpr (Mode == Scramble::Owen)
                 return detail::reversed_directions[bit].data();
+            else if constexpr (Mode == Scramble::DigitalShift)
+                return detail::mantissa_directions[bit].data();
             else
                 return sobol_data::DIRECTIONS_T[bit];
         }
@@ -329,7 +342,7 @@ namespace sobol {
             for (std::size_t chunk = 0; chunk < n_chunks_; ++chunk) {
                 const std::size_t offset = chunk * W;
                 if (first) {
-                    state_[chunk] = UIntV(0u);
+                    state_[chunk] = initial_state(chunk);
                 } else {
                     UIntV direction;
                     direction.copy_from(row + offset, stdx::element_aligned);
@@ -338,8 +351,10 @@ namespace sobol {
                 FloatV value;
                 if constexpr (Mode == Scramble::Owen)
                     value = scramble_reversed(state_[chunk], owen_seeds_[chunk]);
+                else if constexpr (Mode == Scramble::DigitalShift)
+                    value = __builtin_bit_cast(FloatV, state_[chunk]) - FloatV(1.f);
                 else
-                    value = scramble_chunk<Mode>(state_[chunk], UIntV(0u), xmask(chunk));
+                    value = uint_to_float01(state_[chunk]);
                 if constexpr (Packed) {
                     if (num_dims_ - offset < W) {
                         store_chunk<true>(value, out + offset, num_dims_ - offset);
@@ -384,6 +399,18 @@ namespace sobol {
 #endif
                 generate_owen_buffer<Packed>(n_points, out, stride);
             } else {
+                if constexpr (Mode == Scramble::DigitalShift) {
+                    while (n_points && index_ % UNROLL_K) {
+                        write_next<Packed>(out);
+                        out += stride;
+                        --n_points;
+                    }
+                    while (n_points >= UNROLL_K) {
+                        generate_shift_block<Packed>(out, stride);
+                        n_points -= UNROLL_K;
+                        out += UNROLL_K * stride;
+                    }
+                }
                 for (uint32_t i = 0; i < n_points; ++i)
                     write_next<Packed>(out + i * stride);
             }
@@ -491,6 +518,32 @@ namespace sobol {
             else
                 direction.copy_from(row, stdx::element_aligned);
             return direction;
+        }
+
+        template<bool Packed>
+        void generate_shift_block(float* __restrict__ out, std::size_t stride) noexcept {
+            // At wrap the last point was direction 31 away from the origin.
+            const auto* row = index_ ? direction_row(std::countr_zero(index_)) : nullptr;
+            for (std::size_t i = 0; i < n_chunks_; ++i) {
+                const auto offset = i * W;
+                const auto first = row ? state_[i] ^ load_direction(row + offset) : initial_[i];
+                const auto flip = load_direction(direction_row(0) + offset);
+                const auto last = first ^ load_direction(direction_row(1) + offset);
+                state_[i] = last;
+                const auto put = [&](unsigned k, UIntV bits) {
+                    auto* dest = out + k * stride + offset;
+                    const auto x = __builtin_bit_cast(FloatV, bits) - FloatV(1.f);
+                    if constexpr (Packed)
+                        if (num_dims_ - offset < W)
+                            return store_chunk<true>(x, dest, num_dims_ - offset);
+                    store_chunk<false>(x, dest, W);
+                };
+                put(0, first);
+                put(1, first ^ flip);
+                put(2, last ^ flip);
+                put(3, last);
+            }
+            index_ += UNROLL_K;
         }
 
         // Preserve the stream's four-point callback groups at any starting index.
@@ -658,7 +711,7 @@ namespace sobol {
         std::size_t n_chunks_;
         std::vector<UIntV> state_;
         std::vector<UIntV> owen_seeds_;
-        std::vector<UIntV> xor_masks_;
+        std::vector<UIntV> initial_;
         std::vector<float> stream_staging_;
     };
 
