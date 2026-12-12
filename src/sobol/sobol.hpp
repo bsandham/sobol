@@ -55,6 +55,15 @@ namespace sobol {
         template <typename U>
         [[gnu::always_inline]]
         inline U reverse_simd_bits(U x) noexcept {
+#if defined(__AVX512BW__) && defined(__GFNI__)
+            if constexpr (U::size() == 16) {
+                const auto bytes = _mm512_broadcast_i32x4(
+                    _mm_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12));
+                const auto bits = _mm512_set1_epi64(static_cast<int64_t>(0x8040201008040201ull));
+                const auto reversed = _mm512_gf2p8affine_epi64_epi8(__builtin_bit_cast(__m512i, x), bits, 0);
+                return __builtin_bit_cast(U, _mm512_shuffle_epi8(reversed, bytes));
+            }
+#endif
 #if defined(__AVX2__)
             if constexpr (U::size() == 8) {
                 const auto bytes = _mm256_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4,
