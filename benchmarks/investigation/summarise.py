@@ -9,7 +9,9 @@ import sys
 # Independent quadratures described in README.md.
 reference = {"rainbow": 15.518527745, "replicates8": 15.518527745, "barrier": 10.370626}
 root = Path(sys.argv[1])
-for mode in ("baseline", "candidate", "legacy"):
+has_enhanced = (root / "legacy-1.csv").exists()
+modes = ("baseline", "candidate", "legacy") if has_enhanced else ("baseline", "candidate")
+for mode in modes:
     runs = sorted(root.glob(f"{mode}-*.csv"))
     if not runs:
         raise SystemExit(f"No results for {mode}")
@@ -48,7 +50,7 @@ def read_prices(path):
 
 
 old = read_prices(root / "baseline-1.csv")
-legacy = read_prices(root / "legacy-1.csv")
+legacy = read_prices(root / ("legacy-1.csv" if has_enhanced else "candidate-1.csv"))
 if legacy.keys() != old.keys():
     raise ValueError("Incomplete legacy price comparison")
 for product in sorted({k[0] for k in old}):

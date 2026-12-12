@@ -1,9 +1,10 @@
 # Where Sobol speed matters in simd_mc
 
-Use `price_batch_paired` for fixed barriers. Compare `price_rainbow_net`
-and `price_phoenix_net` for whole-path randomised quasi-Monte Carlo (RQMC).
-The default APIs retain the original draw schedules. The opt-in streams
-change seeded results.
+The [generator measurements](#generator-throughput) apply to Sobol alone.
+The pricing experiments also used a separate local build of simd_mc with
+`price_batch_paired`, `price_rainbow_net` and `price_phoenix_net`.
+Those opt-in APIs require downstream code changes. Updating the Sobol headers
+alone keeps the original pricing stream in simd_mc at 846c935.
 
 ## What runs in the pricing loop
 
@@ -194,7 +195,9 @@ to the isolated kernels only.
 
 ## Reproduce
 
-Run against a local `simd_mc` checkout with these changes. The script
+With the original simd_mc checkout the script compares generator throughput
+and original pricing APIs. The additional pricing experiments run only
+when the downstream checkout contains the opt-in APIs. The script
 uses Git history to extract the original headers (Sobol `b7c0e06` and
 simd_mc `846c935`) into a temporary directory. It also builds against the
 current working trees. It needs Bash, Git, tar, Python 3, GCC 14 and Linux
