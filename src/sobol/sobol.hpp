@@ -604,6 +604,7 @@ namespace sobol {
         }
 
         // Preserve the stream's four-point callback groups at any starting index.
+        [[gnu::always_inline]]
         void generate_owen_stream_block(float* out, std::size_t stride) noexcept {
             if (index_ % UNROLL_K == 0)
                 return generate_owen_block<false>(out, stride, n_chunks_);
