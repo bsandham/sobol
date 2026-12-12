@@ -198,9 +198,8 @@ namespace sobol {
             if (target == 0) { reset(); return; }
             uint32_t gray = (target - 1) ^ ((target - 1) >> 1);
             for (auto& s : state_) s = UIntV(0u);
-            for (uint32_t bit = 0; gray != 0; ++bit, gray >>= 1) {
-                if (!(gray & 1u)) continue;
-                const uint32_t* row = direction_row(bit);
+            for (; gray; gray &= gray - 1) {
+                const uint32_t* row = direction_row(std::countr_zero(gray));
                 for (std::size_t i = 0; i < n_chunks_; ++i) {
                     UIntV dir;
                     dir.copy_from(row + i * W, stdx::element_aligned);
@@ -670,8 +669,8 @@ namespace sobol {
     inline UIntV gray_accumulate(uint32_t n, uint32_t dim_start) noexcept {
         uint32_t gray = n ^ (n >> 1);
         UIntV state(0u);
-        for (uint32_t bit = 0; gray != 0; ++bit, gray >>= 1) {
-            if (!(gray & 1u)) continue;
+        for (; gray; gray &= gray - 1) {
+            const auto bit = std::countr_zero(gray);
             UIntV dir;
             dir.copy_from(&sobol_data::DIRECTIONS_T[bit][dim_start], stdx::element_aligned);
             state ^= dir;
@@ -684,8 +683,13 @@ namespace sobol {
     /// @param dim_start First dimension, with room for `W` entries in the direction table.
     /// @param seed Scramble seed.
     inline FloatV sample_owen(uint32_t n, uint32_t dim_start, uint32_t seed) noexcept {
-        return uint_to_float01(owen_scramble(
-            gray_accumulate(n, dim_start), derive_seeds(UIntV(seed), make_iota(dim_start))));
+        UIntV reversed(0u);
+        for (auto g = n ^ (n >> 1); g; g &= g - 1) {
+            const auto& row = detail::reversed_directions[std::countr_zero(g)];
+            reversed ^= UIntV(row.data() + dim_start, stdx::element_aligned);
+        }
+        const auto seeds = derive_seeds(UIntV(seed), make_iota(dim_start));
+        return uint_to_float01(reverse_bits(lk_hash(reversed, seeds)));
     }
 
     /// Unscrambled point `n` for W dimensions starting at `dim_start`.
@@ -701,8 +705,8 @@ namespace sobol {
     /// @return Unscrambled coordinate in `[0, 1)`.
     inline float scalar_sample(uint32_t n, uint32_t dim) noexcept {
         uint32_t gray = n ^ (n >> 1), result = 0;
-        for (uint32_t bit = 0; gray != 0; ++bit, gray >>= 1)
-            if (gray & 1u) result ^= sobol_data::DIRECTIONS[dim][bit];
+        for (; gray; gray &= gray - 1)
+            result ^= sobol_data::DIRECTIONS[dim][std::countr_zero(gray)];
         uint32_t bits = (result >> 9) | 0x3F800000u;
         float f; __builtin_memcpy(&f, &bits, sizeof(f));
         return f - 1.0f;

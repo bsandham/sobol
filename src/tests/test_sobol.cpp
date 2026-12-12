@@ -133,6 +133,18 @@ TEST(correctness, simd_random_access_matches_scalar) {
     }
 }
 
+TEST(correctness, random_access_full_width_indices) {
+    std::mt19937 rng(771);
+    for (unsigned i = 0; i < 4096; ++i) {
+        const uint32_t n = rng(), d = rng() % (1001 - W), seed = rng();
+        const auto raw = gray_accumulate(n, d);
+        const auto ref = uint_to_float01(owen_scramble(raw, derive_seeds(UIntV(seed), make_iota(d))));
+        CHECK(stdx::all_of(sample_owen(n, d, seed) == ref), "Owen index %u", n);
+        for (unsigned j = 0; j < W; ++j)
+            CHECK(scalar_sample(n, d+j) == uint_to_float01(raw)[j], "scalar index %u", n);
+    }
+}
+
 TEST(correctness, index_zero_is_origin_unscrambled) {
     for (uint32_t D : {1u, 7u, uint32_t(W), uint32_t(W) + 1u,
         2u * uint32_t(W), 500u}) {
