@@ -353,6 +353,24 @@ static void check_generate_stream_matches_batch(uint32_t n_points, uint32_t seed
             i, streamed[i], batch[i]);
 }
 
+TEST(correctness, stream_callback_state_on_exception) {
+    for (uint32_t start : {0u, 1u, 4u, 0xfffffffdu, 0xfffffffcu}) {
+        Generator<> g(7, 43);
+        g.skip_to(start);
+        unsigned seen = 0;
+        try {
+            g.generate_stream(12, [&](const float*) {
+                if (++seen == 3) throw 1;
+            });
+        } catch (int) {}
+        CHECK(seen == 3 && g.index() == start + 4 + (start == 0), "group at %u", start);
+        const auto expected = sample_owen(g.index(), 0, 43);
+        std::vector<float> next(g.padded_dims());
+        g.next(next.data());
+        CHECK(next.front() == expected[0], "resume at %u", start);
+    }
+}
+
 TEST(correctness, generate_stream_matches_batch) {
     for (uint32_t n_points : {1u, 2u, 3u, 4u, 5u, 6u, 7u, 9u, 17u}) {
         check_generate_stream_matches_batch<Scramble::None>(n_points, 0);

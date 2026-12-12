@@ -596,6 +596,31 @@ namespace sobol {
 
         // Preserve the stream's four-point callback groups at any starting index.
         void generate_owen_stream_block(float* out, std::size_t stride) noexcept {
+            if (index_ % UNROLL_K == 0)
+                return generate_owen_block<false>(out, stride, n_chunks_);
+
+            // A stream beginning at the origin emits point zero separately,
+            // so its steady state is 4k+1. Derive the next three states from
+            // the previous aligned anchor and handle one varying boundary.
+            if (index_ % UNROLL_K == 1) {
+                const auto boundary = index_ + 3u;
+                const auto* high = direction_row(boundary ? std::countr_zero(boundary) : 31);
+                for (std::size_t c = 0; c < n_chunks_; ++c) {
+                    const auto off = c * W;
+                    const UIntV first = state_[c];
+                    const UIntV flip = load_direction(direction_row(0) + off);
+                    const UIntV last = first ^ load_direction(direction_row(1) + off);
+                    const UIntV next = last ^ load_direction(high + off);
+                    state_[c] = next;
+                    const auto seed = owen_seeds_[c];
+                    scramble_reversed(first ^ flip, seed).copy_to(out + off, stdx::element_aligned);
+                    scramble_reversed(last ^ flip, seed).copy_to(out + stride + off, stdx::element_aligned);
+                    scramble_reversed(last, seed).copy_to(out + 2*stride + off, stdx::element_aligned);
+                    scramble_reversed(next, seed).copy_to(out + 3*stride + off, stdx::element_aligned);
+                }
+                index_ += UNROLL_K;
+                return;
+            }
             std::array<const uint32_t*, UNROLL_K> directions;
             for (uint32_t point = 0; point < UNROLL_K; ++point) {
                 const uint32_t index = index_ + point;
