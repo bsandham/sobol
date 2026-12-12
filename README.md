@@ -6,7 +6,7 @@
 
 Header-only Sobol sequence generator for quasi-Monte Carlo, written in C++23 with
 `std::experimental::simd`. Up to **1000 dimensions** (Joe–Kuo 6.21201) and 2³² points,
-with optional Owen scrambling or digital shift.
+with optional Owen scrambling, digital shift or linear matrix scrambling plus shift.
 
 ```cpp
 #include <sobol/sobol.hpp>
@@ -23,6 +23,32 @@ int main() {
 `generate_packed()` writes one row of `num_dims()` coordinates per point. `generate()` writes
 rows of `padded_dims()` floats, rounding up to a whole SIMD chunk. Ignore any trailing lanes.
 Both layouts advance the same sequence, and requested coordinates are independent of SIMD width.
+
+## SIMD across Monte Carlo paths
+
+For a simulation that advances multiple paths together, use a shared `PathNet`
+and one cursor per worker. Each word vector covers a single dimension across
+consecutive paths. The cursor borrows the net, which must outlive it.
+
+```cpp
+#include <sobol/path_net.hpp>
+
+void example() {
+    const sobol::PathNet net(252, 42, sobol::Scramble::LinearMatrixShift);
+    sobol::PathNet::Cursor paths(net, 0);
+    for (unsigned block = 0; block < 8192 / sobol::W; ++block) {
+        for (unsigned date = 0; date < net.num_dims(); ++date) {
+            const auto u = sobol::uint_to_float01(paths.words(date)) + sobol::FloatV(0x1p-24f);
+            // Advance W paths with open-interval uniforms u.
+        }
+        paths.advance_block();
+    }
+}
+```
+
+Use `seek_block(first)` for a global path index divisible by `sobol::W`.
+The default is a digital shift. See the [design notes](docs/explanation/design.md)
+for seed and precision details.
 
 ## Build and test
 

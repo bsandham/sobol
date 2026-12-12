@@ -43,13 +43,30 @@ several points.
 | Mode | What the generator does | Work before float conversion |
 |---|---|---|
 | `None` | Uses the raw Sobol sequence | State XOR |
-| `DigitalShift` | Applies a fixed seed-derived mask per dimension | State XOR and mask XOR |
+| `DigitalShift` | Applies a fixed seed-derived mask per dimension | State XOR in mantissa space |
+| `LinearMatrixShift` | Prepares scrambled directions once per seed | State XOR in mantissa space |
 | `Owen` | Applies a base-2 scramble through the Laine–Karras hash | State update, hash and one bit reversal |
 
-Owen scrambling is what makes the sequence safe for *replicated* Monte Carlo: with `Scramble::None`
-two runs of the same integrand see identical points, so variance estimates across runs collapse.
-`Owen` randomises the sequence while keeping its low-discrepancy structure, which is why it is the
-default.
+For replicated Monte Carlo, randomise each complete net independently.
+`None` repeats identical points. The default `Owen` hashes each coordinate.
+`DigitalShift` starts with the shifted mantissa and the exponent of 1.0f.
+`LinearMatrixShift` first applies an invertible lower triangular binary
+matrix per dimension, with the most significant bit first. Both shifted
+modes use four-point blocks, preserving the exponent with every XOR.
+
+## Path-parallel layout
+
+`PathNet` provides full 32-bit words across paths. Its 64-bit seed schedule
+for shifts is distinct from the legacy 32-bit `Generator<DigitalShift>`.
+For an identical 32-bit seed, the LMS path and row interfaces agree after
+conversion. Path nets support `None`, `DigitalShift` and `LinearMatrixShift`.
+For W-aligned b, the word for b + lane equals the anchor word at b XOR the
+unshifted word at lane. Advancing the anchor flips directions log2(W) − 1
+and countr_zero(b + W), with direction 31 at wrap. Only the anchor changes
+between blocks. The lane offsets cost 4 × W bytes per dimension.
+Keep a common seed across all partitions of one net.
+
+## Owen seeds
 
 Per-chunk seeds come from `derive_seeds(base_seed, dim_indices)`, a cheap integer mix of the base
 seed with the dimension indices, so different dimensions and different seeds give unrelated
@@ -61,7 +78,8 @@ scramble is applied at the correct (nested) level of the base-2 tree.
 The Owen generator keeps its direction words and state in bit-reversed order. Reversing bits
 commutes with XOR, so the state goes straight into the hash. The result is reversed before float
 conversion. AVX2 uses byte shuffles for the final reversal and uses GFNI when enabled at compile
-time. The standalone `sample_owen()` starts from an unreversed word and reverses it before hashing.
+time. AVX-512BW with GFNI uses a 512-bit affine transform and byte shuffle.
+`sample_owen()` accumulates reversed direction words for the set Gray bits directly.
 
 Buffered generation normally processes four aligned point indices at a time. Within each
 group, the three points after the first differ from it by the fixed direction-word XORs
@@ -85,4 +103,5 @@ conversion. `sample_raw()` returns the unscrambled sequence as floats.
 
 The two 32 × 1008 direction tables contain about 258 KB of `constexpr` data. The Owen generator
 uses an additional 33-row transposed table with bit-reversed words, including a zero row for
-the first point. The compiler can discard tables that a program does not reference.
+the first point. Digital shift uses an additional mantissa table of 32 rows.
+LMS allocates 32 direction words per padded dimension at construction. The compiler can discard tables that a program does not reference.
