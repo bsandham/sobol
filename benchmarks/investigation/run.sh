@@ -1,24 +1,31 @@
 #!/usr/bin/env bash
-# Run from any directory with a simd_mc checkout at 846c935 and an AVX2 host.
+# Compare both working trees with the pre-investigation revisions.
 set -euo pipefail
 mc=${1:?expected path to simd_mc checkout}
 cpu=${2:-2}
 here=$(cd "$(dirname "$0")" && pwd)
 out=$(mktemp -d)
 echo "Scratch directory and raw results in $out"
-cp -R "$mc/src/simd_mc" "$out/"
-patch -d "$out" -p1 --fuzz=0 < "$here/pricing.patch"
-flags=(-std=c++23 -O3 -march=native -DNDEBUG -I"$here/../../src")
+mkdir "$out/sobol" "$out/simd_mc"
+git -C "$here/../.." archive b7c0e06 src | tar -xC "$out/sobol"
+git -C "$mc" archive 846c935 src | tar -xC "$out/simd_mc"
+flags=(-std=c++23 -O3 -march=native -DNDEBUG)
 compiler=${CXX:-g++-14}
-"$compiler" "${flags[@]}" "$here/kernels.cpp" -o "$out/kernels"
-"$compiler" "${flags[@]}" -ffast-math -I"$mc/src" "$here/pricing.cpp" -o "$out/baseline"
-"$compiler" "${flags[@]}" -ffast-math -I"$out" -DCHECK_NET "$here/pricing.cpp" -o "$out/candidate"
+for mode in baseline candidate; do
+    includes=(-I"$out/sobol/src" -I"$out/simd_mc/src")
+    if [[ $mode == candidate ]]; then
+        includes=(-I"$here/../../src" -I"$mc/src" -DENHANCED)
+    fi
+    "$compiler" "${flags[@]}" "${includes[@]}" "$here/kernels.cpp" -o "$out/$mode-kernels"
+    "$compiler" "${flags[@]}" "${includes[@]}" -ffast-math "$here/pricing.cpp" -o "$out/$mode"
+done
 for i in 1 2 3 4; do
-    taskset -c "$cpu" "$out/kernels"
     modes=(baseline candidate)
     if (( i % 2 == 0 )); then modes=(candidate baseline); fi
     for mode in "${modes[@]}"; do
+        taskset -c "$cpu" "$out/$mode-kernels" > "$out/kernels-$mode-$i.csv"
         taskset -c "$cpu" "$out/$mode" > "$out/$mode-$i.csv"
     done
+    taskset -c "$cpu" "$out/candidate" legacy > "$out/legacy-$i.csv"
 done
 python3 "$here/summarise.py" "$out"

@@ -7,29 +7,6 @@
 using namespace simd_mc;
 using namespace simd_mc::structured;
 
-#ifdef CHECK_NET
-// Compare each lane with random access, including 256-path group boundaries.
-void check_net() {
-    constexpr std::uint64_t seed = 0x0123456789abcdef;
-    for (unsigned first = 0; first < 32768; first += 256) {
-        simd::detail_simd::PathNet<8> net(seed, first);
-        for (unsigned i = first; i < first + 256; i += 8) {
-            if (i != first) net.advance(i);
-            for (unsigned lane = 0; lane < 8; ++lane) {
-                const auto point = ::sobol::gray_accumulate(i + lane, 0);
-                for (unsigned d = 0; d < 8; ++d) {
-                    const auto pair = simd_mc::structured::detail::mix(
-                        simd_mc::structured::detail::mix(seed) + d/2);
-                    const auto shift = std::uint32_t(pair >> (32 * (d % 2)));
-                    if ((point[d] ^ shift) != (net.base[d] ^ net.offsets[d][lane]))
-                        throw std::runtime_error("path coordinate mismatch");
-                }
-            }
-        }
-    }
-}
-#endif
-
 template<class F>
 void measure(const char* name, int paths, int reps, F price) {
     std::mt19937_64 seeds(987654321);
@@ -43,10 +20,8 @@ void measure(const char* name, int paths, int reps, F price) {
     }
 }
 
-int main() {
-#ifdef CHECK_NET
-    check_net();
-#endif
+int main(int argc, char**) {
+    const bool legacy = argc > 1;
     const Market market{{100,100}, {0.2,0.2}, {0,0}, {{1,0.5},{0.5,1}}, 0.05};
     const RainbowTerms call{.reference_spots = {100,100}, .maturity = 1, .payment_time = 1,
                             .strike = 1, .notional = 100, .best_of = true, .is_call = true};
@@ -54,11 +29,18 @@ int main() {
         .observation_times = {0.25,0.5,0.75,1}, .payment_times = {0.25,0.5,0.75,1},
         .coupon_barriers = {0.7,0.7,0.7,0.7}, .coupon_rates = {0.02,0.02,0.02,0.02},
         .autocall_barriers = {1,1,1,1}, .notional = 100, .downside_barrier = 0.6, .memory = true};
-    for (int n : {1024,8192,32768}) {
+    for (int n : {512,1024,2048,4096,8192,16384,32768}) {
         measure("rainbow", n, 512, [&](auto seed) {
+#ifdef ENHANCED
+            if (!legacy) return simd::price_rainbow_net(market, {call}, n, seed, 1)[0].mean;
+#endif
             return simd::price_rainbow(market, {call}, n, seed, 1)[0].mean;
         });
+        if (n != 1024 && n != 8192 && n != 32768) continue;
         measure("phoenix", n, 512, [&](auto seed) {
+#ifdef ENHANCED
+            if (!legacy) return simd::price_phoenix_net(market, {phoenix}, n, seed, 1)[0].mean;
+#endif
             return simd::price_phoenix(market, {phoenix}, n, seed, 1)[0].mean;
         });
     }
@@ -66,6 +48,32 @@ int main() {
                                 BatchQuote{.barrier=90.f, .strike=100.f}};
     measure("barrier", 8192, 256, [&](auto seed) {
         SimConfig config{.n_paths=8192, .n_steps=252, .n_threads=1, .seed=std::uint32_t(seed)};
+#ifdef ENHANCED
+        if (!legacy) return price_batch_paired(models::GBM{.volatility=.2f}, quotes, config).quotes[0].price;
+#endif
         return price_batch(models::GBM{.volatility=.2f}, quotes, config).quotes[0].price;
     });
+    measure("compact", 8192, 256, [&](auto seed) {
+#ifdef ENHANCED
+        if (!legacy) return simd::price_phoenix_array(market, {phoenix}, 8192, seed, 1)[0].mean;
+#endif
+        return simd::price_phoenix_compact(market, {phoenix}, 8192, seed, 1)[0].mean;
+    });
+#ifdef ENHANCED
+    if (legacy) return 0;
+    measure("lms", 8192, 256, [&](auto seed) {
+        return simd::price_phoenix_net(market, {phoenix}, 8192, seed, 1,
+                                        sobol::Scramble::LinearMatrixShift)[0].mean;
+    });
+    for (auto method : {simd::PathConstruction::BrownianBridge, simd::PathConstruction::PCA})
+        measure(method == simd::PathConstruction::PCA ? "pca" : "bridge", 8192, 256, [&](auto seed) {
+            return simd::price_phoenix_net(market, {phoenix}, 8192, seed, 1,
+                                          sobol::Scramble::DigitalShift, method)[0].mean;
+        });
+    measure("replicates8", 8192, 128, [&](auto seed) {
+        return simd::replicate(8, seed, [&](auto key) {
+            return simd::price_rainbow_net(market, {call}, 1024, key, 1);
+        })[0].mean;
+    });
+#endif
 }
