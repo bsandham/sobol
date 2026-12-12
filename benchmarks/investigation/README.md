@@ -1,9 +1,9 @@
 # Where Sobol speed matters in simd_mc
 
-**Start with fixed path blocks.** For structured products, give the entire run one
-randomised Sobol net per replicate. For fixed barrier batches, use both outputs of
-Box–Muller. Keep the existing fresh-shift engine for mixed-age paths that change
-lanes. The two experiments below change seeded results and should be opt-in.
+Use `price_batch_paired` for fixed barriers. Compare `price_rainbow_net`
+and `price_phoenix_net` for whole-path randomised quasi-Monte Carlo (RQMC).
+The default APIs retain the original draw schedules. The opt-in streams
+change seeded results.
 
 ## What runs in the pricing loop
 
@@ -15,49 +15,97 @@ The normal transform already folds the angle in integer space, uses SIMD
 polynomials and skips the second polynomial for single draws.
 
 So the general Owen generator, direction table traversal and packed writes are
-absent from steady-state pricing. A constexpr integer template would tidy initialisation.
-The performance opportunity is in how many transforms and paths are required.
+absent from steady-state pricing. The current default now builds
+a compile-time integer template. The opt-in pricing changes reduce the
+number of transforms or paths required.
 
 ## End-to-end results
 
-One worker, AVX2, W = 8, Core i5-13420H under a hypervisor, GCC 14.2,
-`-O3 -march=native -DNDEBUG -ffast-math`, without OpenMP. Four alternating
-runs on logical CPU 2. Each cell shows baseline → experiment. Times are pooled
-medians per pricing call including setup. Prices use 512 distinct seeds for
-structured products and 256 for barriers. Repeating a seed for timing counts
-once for error. Small time differences are within observed machine variability.
+Benchmarked Sobol bdfeb90 and simd_mc 69153b6 against b7c0e06 and
+846c935. Core i5-13420H under a hypervisor, AVX2 with GFNI, GCC 14.2,
+one worker on logical CPU 2, C++23, -O3 -march=native -DNDEBUG and
+-ffast-math for pricing. OpenMP was disabled. Each variant ran four
+times, alternating the original and enhanced binaries. Times in µs are
+pooled medians per call, including setup. Machine load varied, so small
+differences in timing are inconclusive.
 
-| Product | Paths | Time (µs) | Root mean squared error | Across-seed standard deviation |
-|---|---:|---:|---:|---:|
-| Best-of call | 1,024 | 11.27 → 14.23 | 0.22665 → 0.02136 | 0.22662 → 0.02139 |
-| Best-of call | 8,192 | 92.19 → 96.66 | 0.08293 → 0.00287 | 0.08295 → 0.00286 |
-| Best-of call | 32,768 | 350.56 → 357.70 | 0.04068 → 0.00081 | 0.04060 → 0.00081 |
-| Phoenix | 1,024 | 51.47 → 48.46 | — | 0.11184 → 0.08432 |
-| Phoenix | 8,192 | 427.69 → 426.61 | — | 0.04113 → 0.02278 |
-| Phoenix | 32,768 | 1,662.62 → 1,621.64 | — | 0.02002 → 0.01010 |
-| Down-and-out batch | 8,192 | 2,866.13 → 1,672.02 | 0.15941 → 0.13317 | 0.15951 → 0.13304 |
+### 8,192 paths per call
 
-The clearest speed comparison is the best-of call. At an RMSE target of 0.05,
-the experiment met it with 1,024 paths in 14.23 µs. The first baseline size
-tested that met it was 32,768 in 350.56 µs. That is a **24.6× speedup on this
-grid**. Intermediate path counts could change the ratio. At equal path count
-the main gain was accuracy. Phoenix shows a smaller reduction in variability.
-It has no independent price reference here, so the table makes no claim about bias.
+Old is the original code. Default is the same API in the updated code.
+The opt-in column uses shifted path nets for Rainbow and Phoenix, paired
+normals for fixed barriers, and sorted Array-RQMC for compact Phoenix.
+Speedup compares old to opt-in at the same path count. Error is RMSE for
+Rainbow and barriers. For Phoenix the final column is across-seed standard
+deviation because no independent reference was available.
+
+| Product | Old µs | Default µs | Opt-in µs | Speedup | Error or SD, old → opt-in |
+|---|---:|---:|---:|---:|---:|
+| Rainbow | 72.11 | 81.27 | 80.42 | 0.90× | 0.0829321 → 0.0028653 |
+| Phoenix | 320.66 | 304.25 | 300.58 | 1.07× | 0.0411330 → 0.0227810 |
+| Barrier batch | 1943.45 | 2073.87 | 1660.28 | 1.17× | 0.1594120 → 0.1331719 |
+| Compact Phoenix | 272.84 | 275.47 | 680.97 | 0.40× | 0.0376234 → 0.0361963 |
+
+The original APIs were also checked against every recorded baseline price.
+All 5,632 prices matched at the recorded precision of 12 decimal places.
+Keeping the original API alone did not reliably improve throughput.
+At 8,192 paths the default Rainbow took 13% longer, the barrier batch
+took 7% longer and compact Phoenix took 1% longer. Use the paired barrier
+entry point for the measured fixed-path speedup. The new Rainbow mode
+uses 11.5% more time at this path count but reduces RMSE by 28.9×.
+
+### Time to accuracy for the two-asset best-of call
+
+| Paths | Old µs | Whole net µs | Old RMSE | Whole net RMSE |
+|---:|---:|---:|---:|---:|
+| 512 | 4.90 | 5.35 | 0.3166793 | 0.0360851 |
+| 1,024 | 9.31 | 10.28 | 0.2266511 | 0.0213645 |
+| 2,048 | 18.28 | 20.21 | 0.1566703 | 0.0108133 |
+| 4,096 | 36.18 | 40.33 | 0.1131914 | 0.0058796 |
+| 8,192 | 72.11 | 80.42 | 0.0829321 | 0.0028653 |
+| 16,384 | 146.02 | 161.29 | 0.0567111 | 0.0015691 |
+| 32,768 | 293.15 | 325.31 | 0.0406808 | 0.0008067 |
+
+At an RMSE target of 0.05 the first tested sizes to qualify were 32,768
+paths in 293.15 µs and 512 in 5.35 µs, respectively. That is
+**54.8× faster on this grid**. The comparison uses observed
+errors for this contract. It does not predict the best path count on
+another payoff. Eight independent 1,024-path nets in a single call to
+the replicate API took 82.83 µs with RMSE 0.0074987.
+
+### Four-date Phoenix variants
+
+| Method | Median µs | Mean price | Across-seed SD |
+|---|---:|---:|---:|
+| Original Phoenix | 320.66 | 101.4707488 | 0.0411330 |
+| Path net | 300.58 | 101.4712480 | 0.0227810 |
+| Linear matrix scramble | 301.57 | 101.4756153 | 0.0253864 |
+| Brownian bridge | 256.43 | 101.4713119 | 0.0111195 |
+| PCA | 261.11 | 101.4736265 | 0.0204702 |
+
+At 8,192 paths the bridge ran 1.25× as fast as the original and gave
+3.70× lower across-seed standard deviation. Bias was not measured. PCA and bridge fill the entire
+schedule up front. Chronological construction can stop early. Sorting
+compact groups did too little to compensate for its runtime, so the
+ranked variant remains experimental.
+
+Each fixed Rainbow and chronological Phoenix case used 512 seeds. Barriers,
+compact groups, LMS, bridge and PCA used 256. The eight-replicate workload
+used 128 outer seeds. Repeats of a seed count once toward error statistics.
+
+## Implementation
 
 ### 1. Give fixed paths a persistent index
 
 The [structured engine](https://github.com/bsandham/simd_mc/blob/846c935/src/simd_mc/structured/engine_simd.hpp)
-normally reseeds each vector. The experiment assigns a global point index to each
+normally reseeds each vector. The whole-net engine assigns a global point index to each
 path and two distinct dimensions to each observation. It retains the existing
 normal transform and payoffs. The best-of call uses two dimensions and the
 four-date Phoenix uses eight. One shift per dimension stays fixed across every
-256-path work group in a replicate. A path that finishes early consumes no more
-coordinates and leaves other paths' assignments intact.
+256-path work group in a replicate. Early completion leaves other paths' coordinate assignments intact.
 
-Add a **raw integer SIMD interface with lanes across paths** to Sobol, with one vector
-holding one dimension across W consecutive paths. For example, a block cursor
-could expose `words(d)`, `advance_block()` and `seek_block(first_path)`.
-Keep the existing point-row API. For an aligned starting path b and lane l,
+[PathNet](../../src/sobol/path_net.hpp) provides one raw integer SIMD vector
+per dimension across W consecutive paths. Each cursor exposes `words(d)`,
+`advance_block()` and `seek_block(first_path)`. For an aligned starting path b and lane l,
 Gray-code linearity gives the following identities, with V indexed from zero.
 
 ```text
@@ -72,11 +120,10 @@ midpoints and transforms in registers. No path matrix or runtime transpose is
 needed. At W = 8, 252 dimensions require 7.875 KiB of offsets. Tile larger
 dimension sets if they displace model state from cache.
 
-Use the same point indices across workers. For production, separate the
-replicate seed from path and date, support 2^m paths per replicate starting at
-zero, and report the sample standard deviation of independent replicate means
-divided by the square root of the replicate count. The existing pathwise
-standard error misses within-net dependence. See the [SciPy Sobol notes](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.qmc.Sobol.html)
+All workers share a global index space. Each replicate uses 2^m paths
+starting at zero. The replicate API reports the sample standard deviation
+of independent replicate means divided by the square root of their count.
+The existing pathwise standard error misses within-net dependence. See the [SciPy Sobol notes](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.qmc.Sobol.html)
 and [L’Ecuyer et al. on RQMC intervals](https://www.gerad.ca/en/papers/G-2023-67).
 
 ### 2. Pair adjacent steps in fixed barrier batches
@@ -85,54 +132,45 @@ In [run_chunk](https://github.com/bsandham/simd_mc/blob/846c935/src/simd_mc/api/
 one normal is used per date. One pair shares a shift, logarithm and square root
 across two dates for the same lanes. Apply both updates sequentially, testing
 barriers at each date. Preserve the eight-step block exit check and discard the
-unused output on odd tails. At 252 dates the measured speedup was **1.71×**
-(1.53–1.92× across run medians). This includes loop unrolling.
+unused output on odd tails.
 
 Do not cache the second output across arbitrary refill or compaction. The lane
 might have a new owner, and changed lane selection can depend on the preceding
 shocks. In the mixed-age engine keep a fresh draw per issue. For a future
 path-indexed compact engine, move path IDs and time indices with survivors and
-benchmark the resulting gather costs. A separate alternative for synchronised
+benchmark the resulting gather costs. The experimental alternative for synchronised
 observations is [Array-RQMC](https://doi.org/10.1016/j.matcom.2016.07.010),
 which sorts states before assigning a fresh randomised net at each step.
 Measure sorting cost against any variance reduction.
 
-## Sequence-preserving work in this repository
+## Generator throughput
 
-[Kernel experiments](kernels.cpp) compared all output lanes against the current
-header. The ranges are ratios of median times in four GCC runs, 17 trials per
-variant per run. Setup is excluded. Clang 18 also passed the comparisons.
+| Kernel | Dimensions | Old ns/coordinate | Updated ns/coordinate | Speedup |
+|---|---:|---:|---:|---:|
+| sample_owen | 8 | 11.32090 | 1.75724 | 6.44x |
+| shift | 8 | 0.20663 | 0.05967 | 3.46x |
+| stream | 8 | 0.27656 | 0.25445 | 1.09x |
+| shift | 64 | 0.07356 | 0.03646 | 2.02x |
+| stream | 64 | 0.23669 | 0.23233 | 1.02x |
+| shift | 256 | 0.28449 | 0.11390 | 2.50x |
+| stream | 256 | 0.22485 | 0.22722 | 0.99x |
 
-| Kernel | Workload | Speedup |
-|---|---|---:|
-| `sample_owen` | 65,536 random 32-bit indices, dimensions 0–7, fixed seed | 4.90–6.86× |
-| `Generator<DigitalShift>::generate` | 64-point reusable buffer, D = 8 | 2.87–3.28× |
-| Same | D = 64 | 2.16–2.20× |
-| Same | D = 256 | 1.93–2.22× |
+[Kernel measurements](kernels.cpp) include 65,536 random 32-bit indices
+for `sample_owen` with all eight lanes stored. Digital shift writes reusable
+64-point buffers. Owen streaming feeds a compiler barrier once per row.
+Setup is excluded. Each process measures 17 trials after two warmups.
+The streaming results are close to parity, including a small slowdown at
+256 dimensions. The larger random-access and digital-shift ratios apply
+to the isolated kernels only.
 
-1. **Random access.** [gray_accumulate](../../src/sobol/sobol.hpp#L670)
-   branches on every Gray bit. Use `countr_zero(g)` then `g &= g - 1`
-   to visit set bits only. For Owen, accumulate the existing reversed directions
-   directly, reuse seeds across calls and reverse once after hashing. Extend the
-   set-bit loop to `scalar_sample` and `skip_to` after measuring those separately.
-   Sequential generation should keep the incremental recurrence.
-2. **Digital shift.** [generate_to_buffer](../../src/sobol/sobol.hpp#L389)
-   still calls `write_next` per point. Start the state at
-   `0x3f800000 | (shift >> 9)`, prepare direction words shifted right by nine,
-   and generate four points per update using the existing Owen block algebra.
-   XOR then changes only the float mantissa. Reinterpret and subtract one.
-   This representation applies to the 23-bit float API. Preserve full words for
-   integer consumers. Measure table setup separately for short runs.
-3. **Owen streaming, unmeasured.** The [stream block](../../src/sobol/sobol.hpp#L498)
-   makes four direction lookups. Try the aligned buffered kernel with a small
-   prologue, preserving callback order, observable index and exception behaviour.
-   On AVX-512 the current reversal helper falls back to portable shifts at W = 16.
-   Test a 512-bit GFNI and byte-shuffle implementation on supporting hardware.
-   The AVX2 version already uses GFNI where available.
-
-The kernel ratios are specific to random lookup and warm buffers. They do not
-predict pricing speed. Before promotion, cover arbitrary offsets, split calls,
-packed tails, reset, backwards seeks, wrap, multiple SIMD widths and golden hashes.
+- Random access and skips now iterate only over set Gray bits. Owen
+  accumulates the reversed directions directly.
+- The shifted generator starts with the shift embedded in the float
+  mantissa, pre-shifts directions and emits four points per state update.
+- Streaming specialises common four-point alignments, including the 4k+1
+  groups after point zero. Callback tests check resumption after throws.
+- AVX-512BW with GFNI now uses the affine operation and a byte shuffle.
+  Only compilation and assembly were checked for that ISA.
 
 ## Research directions worth testing
 
@@ -156,20 +194,18 @@ packed tails, reset, backwards seeks, wrap, multiple SIMD widths and golden hash
 
 ## Reproduce
 
-From this repository at `b7c0e06` plus this directory, use a local
-`simd_mc` checkout at `846c935`. The script needs Bash, GNU patch, GCC 14,
-Python 3 and taskset on Linux with eight native float lanes. The second
-argument selects a CPU. It patches only a temporary copy and prints the raw
-CSV directory. The patch is limited to these benchmarks.
+Run against a local `simd_mc` checkout with these changes. The script
+uses Git history to extract the original headers (Sobol `b7c0e06` and
+simd_mc `846c935`) into a temporary directory. It also builds against the
+current working trees. It needs Bash, Git, tar, Python 3, GCC 14 and Linux
+taskset. The second argument selects the CPU. Raw CSVs stay in the printed
+scratch directory.
 
 ```bash
 benchmarks/investigation/run.sh /path/to/simd_mc 2
 ```
 
-[pricing.cpp](pricing.cpp) specifies market and contract inputs. The path check
-compares all eight integer dimensions of 32,768 paths to direct Sobol access.
-The digital shift check covers 512 consecutive tiles per dimension count.
-The [summary](summarise.py) uses two independent double-precision references.
+[pricing.cpp](pricing.cpp) specifies market and contract inputs. The [summary](summarise.py) uses two independent double-precision references.
 
 - Best-of call, 15.518527745. By symmetry, integrate twice the discounted
   single-asset payoff times the standard normal density and the conditional
