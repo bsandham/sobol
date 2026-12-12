@@ -37,7 +37,8 @@ namespace sobol {
     enum class Scramble : uint8_t {
         None,          ///< Unscrambled Sobol sequence.
         DigitalShift,  ///< Fixed seed-derived XOR per dimension.
-        Owen           ///< Seeded Laine–Karras scramble.
+        Owen,          ///< Seeded Laine–Karras scramble.
+        LinearMatrixShift ///< Random binary lower triangular matrices and a digital shift.
     };
 
     namespace detail {
@@ -78,6 +79,40 @@ namespace sobol {
             }
 #endif
             return reverse_bits_portable(x);
+        }
+
+        inline uint64_t mix64(uint64_t x) noexcept {
+            x += 0x9e3779b97f4a7c15ULL;
+            x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+            x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+            return x ^ (x >> 31);
+        }
+
+        inline uint32_t shift_word(uint64_t key, uint32_t d) noexcept {
+            return uint32_t(mix64(key + d / 2) >> (32 * (d % 2)));
+        }
+
+        // With the most significant digit first, a unit lower triangular
+        // matrix preserves every leading-digit stratification. Multiply its
+        // columns into the direction words once, outside the point loop.
+        inline std::vector<uint32_t> linear_directions(uint32_t stride, uint64_t key,
+                                                       unsigned discard) {
+            std::vector<uint32_t> rows(sobol_data::NUM_BITS * stride);
+            for (uint32_t d = 0; d < stride; ++d) {
+                std::array<uint32_t, 32> columns;
+                for (unsigned b = 0; b < 32; ++b) {
+                    const uint32_t diagonal = 1u << b;
+                    const uint32_t bits = uint32_t(mix64(key + 1024 + d * 32 + b));
+                    columns[b] = diagonal | (bits & (diagonal - 1));
+                }
+                for (unsigned j = 0; j < 32; ++j) {
+                    uint32_t word = 0;
+                    for (auto x = sobol_data::DIRECTIONS[d][j]; x; x &= x - 1)
+                        word ^= columns[std::countr_zero(x)];
+                    rows[j * stride + d] = word >> discard;
+                }
+            }
+            return rows;
         }
 
         // XOR only the mantissa. The exponent stays fixed throughout the recurrence.
@@ -157,6 +192,7 @@ namespace sobol {
     [[gnu::always_inline]]
     inline FloatV scramble_chunk(UIntV state, [[maybe_unused]] UIntV owen_seed,
         [[maybe_unused]] UIntV xor_mask) noexcept {
+        static_assert(Mode != Scramble::LinearMatrixShift, "LMS requires prepared directions");
         if constexpr (Mode == Scramble::Owen)        return uint_to_float01(owen_scramble(state, owen_seed));
         else if constexpr (Mode == Scramble::DigitalShift) return uint_to_float01(state ^ xor_mask);
         else                                                return uint_to_float01(state);
@@ -169,6 +205,7 @@ namespace sobol {
     /// padding. Values for requested dimensions are independent of SIMD width.
     template <Scramble Mode = Scramble::Owen>
     class Generator {
+        static constexpr bool shifted = Mode == Scramble::DigitalShift || Mode == Scramble::LinearMatrixShift;
     public:
         /// Points per block in the four-point Owen kernel and streaming generator.
         static constexpr int UNROLL_K = 4;
@@ -188,7 +225,16 @@ namespace sobol {
                 for (std::size_t i = 0; i < n_chunks_; ++i)
                     owen_seeds_[i] = derive_seeds(UIntV(seed), make_iota(uint32_t(i * W)));
             }
-            if constexpr (Mode == Scramble::DigitalShift) {
+            if constexpr (Mode == Scramble::LinearMatrixShift) {
+                const auto key = detail::mix64(seed);
+                linear_ = detail::linear_directions(padded_dims(), key, 9);
+                initial_.resize(n_chunks_);
+                for (std::size_t i = 0; i < n_chunks_; ++i)
+                    initial_[i] = UIntV([&](auto lane) {
+                        return 0x3f800000u | (detail::shift_word(key, uint32_t(i * W + lane)) >> 9);
+                    });
+                reset();
+            } else if constexpr (shifted) {
                 initial_.resize(n_chunks_);
                 for (std::size_t i = 0; i < n_chunks_; ++i)
                     initial_[i] = UIntV(0x3f800000u) |
@@ -303,7 +349,7 @@ namespace sobol {
 
     private:
         UIntV initial_state(std::size_t i) const noexcept {
-            if constexpr (Mode == Scramble::DigitalShift) return initial_[i];
+            if constexpr (shifted) return initial_[i];
             else return UIntV(0u);
         }
 
@@ -311,10 +357,12 @@ namespace sobol {
             if (stream_staging_.size() < needed) stream_staging_.resize(needed);
         }
 
-        static const uint32_t* direction_row(uint32_t bit) noexcept {
+        const uint32_t* direction_row(uint32_t bit) const noexcept {
             if constexpr (Mode == Scramble::Owen)
                 return detail::reversed_directions[bit].data();
-            else if constexpr (Mode == Scramble::DigitalShift)
+            else if constexpr (Mode == Scramble::LinearMatrixShift)
+                return linear_.data() + bit * padded_dims();
+            else if constexpr (shifted)
                 return detail::mantissa_directions[bit].data();
             else
                 return sobol_data::DIRECTIONS_T[bit];
@@ -351,7 +399,7 @@ namespace sobol {
                 FloatV value;
                 if constexpr (Mode == Scramble::Owen)
                     value = scramble_reversed(state_[chunk], owen_seeds_[chunk]);
-                else if constexpr (Mode == Scramble::DigitalShift)
+                else if constexpr (shifted)
                     value = __builtin_bit_cast(FloatV, state_[chunk]) - FloatV(1.f);
                 else
                     value = uint_to_float01(state_[chunk]);
@@ -399,7 +447,7 @@ namespace sobol {
 #endif
                 generate_owen_buffer<Packed>(n_points, out, stride);
             } else {
-                if constexpr (Mode == Scramble::DigitalShift) {
+                if constexpr (shifted) {
                     while (n_points && index_ % UNROLL_K) {
                         write_next<Packed>(out);
                         out += stride;
@@ -513,7 +561,7 @@ namespace sobol {
 
         static UIntV load_direction(const uint32_t* row) noexcept {
             UIntV direction;
-            if constexpr (sobol_data::PADDED_DIMS * sizeof(uint32_t) % stdx::memory_alignment_v<UIntV> == 0)
+            if constexpr (Mode != Scramble::LinearMatrixShift && sobol_data::PADDED_DIMS * sizeof(uint32_t) % stdx::memory_alignment_v<UIntV> == 0)
                 direction.copy_from(row, stdx::vector_aligned);
             else
                 direction.copy_from(row, stdx::element_aligned);
@@ -618,7 +666,7 @@ namespace sobol {
 
         template <uint32_t BlockSize>
         [[gnu::always_inline]]
-        static void write_owen_block_points(UIntV first, UIntV seed, std::size_t offset,
+        void write_owen_block_points(UIntV first, UIntV seed, std::size_t offset,
             float* __restrict__ out, std::size_t stride) noexcept {
             if constexpr (BlockSize == UNROLL_K) {
                 const UIntV flip = load_direction(direction_row(0) + offset);
@@ -712,6 +760,7 @@ namespace sobol {
         std::vector<UIntV> state_;
         std::vector<UIntV> owen_seeds_;
         std::vector<UIntV> initial_;
+        std::vector<uint32_t> linear_;
         std::vector<float> stream_staging_;
     };
 

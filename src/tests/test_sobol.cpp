@@ -209,6 +209,7 @@ TEST(correctness, skip_to_matches_sequential) {
     check_skip_to_matches_sequential<Scramble::None>(0);
     check_skip_to_matches_sequential<Scramble::DigitalShift>(42);
     check_skip_to_matches_sequential<Scramble::Owen>(42);
+    check_skip_to_matches_sequential<Scramble::LinearMatrixShift>(42);
 }
 
 TEST(correctness, skip_to_zero_equals_fresh) {
@@ -364,6 +365,7 @@ TEST(correctness, packed_matches_next_and_preserves_state) {
     check_packed_matches_next<Scramble::None>();
     check_packed_matches_next<Scramble::DigitalShift>();
     check_packed_matches_next<Scramble::Owen>();
+    check_packed_matches_next<Scramble::LinearMatrixShift>();
 }
 
 // generate(0) / generate_stream(0) must be no-ops: no points emitted, no
@@ -504,6 +506,26 @@ TEST(statistics, owen_uniformity_range_and_mean) {
     }
     for (uint32_t d = 0; d < 8; ++d)
         CHECK_NEAR(sum[d] / N, 0.5, 0.01, "dim %u mean", d);
+}
+
+TEST(statistics, linear_matrix_strata_and_replay) {
+    constexpr uint32_t n = 1024, dims = 17;
+    std::vector<float> values(n * dims), replay(values.size());
+    Generator<Scramble::LinearMatrixShift> g(dims, 72);
+    g.generate_packed(n, values.data());
+    for (unsigned d = 0; d < dims; ++d) {
+        std::array<bool, n> used{};
+        for (unsigned i = 0; i < n; ++i) {
+            const auto cell = unsigned(values[i*dims+d] * n);
+            CHECK(cell < n && !used.at(cell), "repeated cell d=%u i=%u", d, i);
+            used.at(cell) = true;
+        }
+    }
+    g.reset();
+    g.generate_packed(n, replay.data());
+    CHECK(replay == values, "reset mismatch");
+    Generator<Scramble::LinearMatrixShift>(dims, 73).generate_packed(n, replay.data());
+    CHECK(replay != values, "different seeds");
 }
 
 TEST(statistics, digital_shift_uniformity_mean) {
