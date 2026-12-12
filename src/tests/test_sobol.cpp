@@ -1,4 +1,4 @@
-#include "sobol/sobol.hpp"
+#include "sobol/path_net.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -93,6 +93,42 @@ static double ks_stat(std::vector<float>& xs) {
 }
 
 
+
+TEST(correctness, path_blocks_across_seeks_and_wrap) {
+    for (auto mode : {Scramble::None, Scramble::DigitalShift, Scramble::LinearMatrixShift}) {
+        PathNet net(1000, 42, mode);
+        PathNet::Cursor cursor(net);
+        Generator<Scramble::LinearMatrixShift> lms(1000, 42);
+        std::vector<float> ref(W * 1000);
+        for (uint32_t first : {256u, 0xffffffe0u, 0u, 0x80000000u}) {
+            cursor.seek_block(first);
+            for (unsigned b = 0; b < 12; ++b, cursor.advance_block()) {
+                const uint32_t start = first + uint32_t(b * W);
+                CHECK(cursor.index() == start, "bad anchor");
+                if (mode == Scramble::LinearMatrixShift) {
+                    lms.skip_to(start);
+                    lms.generate_packed(W, ref.data());
+                }
+                for (uint32_t d : {0u, 1u, 16u, 251u, 999u}) {
+                    const auto words = cursor.words(d);
+                    for (unsigned i = 0; i < W; ++i) {
+                        if (mode == Scramble::LinearMatrixShift) {
+                            CHECK(uint_to_float01(words)[i] == ref[i*1000+d], "LMS mismatch");
+                        } else {
+                            const auto raw = gray_accumulate(start+i, d / W * W);
+                            const auto shift = mode == Scramble::None ? 0u :
+                                sobol::detail::shift_word(sobol::detail::mix64(42), d);
+                            CHECK(words[i] == (raw[d%W] ^ shift), "word mismatch d=%u", d);
+                        }
+                    }
+                }
+            }
+        }
+        bool rejected = false;
+        try { cursor.seek_block(1); } catch (const std::invalid_argument&) { rejected = true; }
+        CHECK(rejected, "misaligned seek");
+    }
+}
 
 TEST(correctness, joe_kuo_reference_first_10) {
     const double expected[10][3] = {
