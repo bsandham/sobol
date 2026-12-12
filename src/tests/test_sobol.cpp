@@ -210,6 +210,38 @@ TEST(correctness, skip_to_zero_equals_fresh) {
         CHECK(pt[d] == 0.0f, "d=%u val=%.8f", d, pt[d]);
 }
 
+TEST(correctness, skip_to_backwards_same_index_and_after_reset) {
+    // skip_to rebuilds state_ from zero, so it should be direction-independent
+    // and idempotent: going backwards, re-skipping to the current index, and
+    // skipping after reset() must all match a fresh generator skipped to the
+    // same target.
+    Generator<Scramble::Owen> gen(16, 42);
+    std::vector<float> pt(gen.padded_dims());
+    for (uint32_t i = 0; i < 100; ++i) gen.next(pt.data());
+
+    auto check_continuation = [&](uint32_t target) {
+        Generator<Scramble::Owen> fresh(16, 42);
+        fresh.skip_to(target);
+        std::vector<float> a(gen.padded_dims()), b(fresh.padded_dims());
+        CHECK(gen.index() == target, "index = %u, want %u", gen.index(), target);
+        for (uint32_t i = 0; i < 20; ++i) {
+            gen.next(a.data()); fresh.next(b.data());
+            for (uint32_t d = 0; d < 16; ++d)
+                CHECK(a[d] == b[d],
+                    "target=%u i=%u d=%u a=%.8f b=%.8f", target, i, d, a[d], b[d]);
+        }
+    };
+
+    gen.skip_to(37);  // backwards from 100
+    gen.skip_to(37);  // same index again
+    check_continuation(37);
+    gen.skip_to(37);  // backwards again after consuming the continuation
+    check_continuation(37);
+    gen.reset();
+    gen.skip_to(10);
+    check_continuation(10);
+}
+
 TEST(correctness, reset_reproduces_fresh_sequence) {
     Generator<Scramble::Owen> g1(16, 99), g2(16, 99);
     std::vector<float> a(g1.padded_dims()), b(g2.padded_dims());
