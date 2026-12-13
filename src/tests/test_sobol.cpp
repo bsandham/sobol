@@ -223,6 +223,24 @@ TEST(correctness, power_of_two_index_boundary) {
                     "around 2^%u n=%u d=%u", k, n, d);
         }
     }
+    // Owen variant: the boundary targets are where the highest Gray-code bit
+    // flips, and the Owen path additionally re-hashes the rebuilt state, so
+    // compare against the random-access entry point rather than scalar_sample.
+    for (uint32_t k = 1; k <= 12; ++k) {
+        const uint32_t target = (1u << k) - 2u;
+        Generator<Scramble::Owen> gen(8, 42);
+        gen.skip_to(target);
+        std::vector<float> p(gen.padded_dims());
+        alignas(64) float ra[W];
+        for (uint32_t n = target; n < target + 4; ++n) {
+            gen.next(p.data());
+            sample_owen(n, 0, 42).copy_to(ra, stdx::element_aligned);
+            for (uint32_t d = 0; d < 8; ++d)
+                CHECK(p[d] == ra[d],
+                    "Owen around 2^%u n=%u d=%u got=%.8f want=%.8f",
+                    k, n, d, p[d], ra[d]);
+        }
+    }
 }
 
 template <Scramble Mode>
