@@ -1,5 +1,8 @@
 // Same public API workload for both header revisions.
 #include <sobol/sobol.hpp>
+#if __has_include(<sobol/owen_sampler.hpp>)
+#include <sobol/owen_sampler.hpp>
+#endif
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -29,6 +32,14 @@ int main() {
             sample_owen(indices[i], 0, 42).copy_to(points.data()+i*W, stdx::element_aligned);
         asm volatile("" : : "r"(points.data()) : "memory");
     });
+#if __has_include(<sobol/owen_sampler.hpp>)
+    measure("prepared_owen", W, n, [&] {
+        const OwenSampler sample(0, 42);
+        for (unsigned i = 0; i < n; ++i)
+            sample(indices[i]).copy_to(points.data()+i*W, stdx::element_aligned);
+        asm volatile("" : : "r"(points.data()) : "memory");
+    });
+#endif
     for (unsigned dims : {8u, 64u, 256u}) {
         constexpr unsigned tile = 64;
         const unsigned count = (1 << 23)/dims;

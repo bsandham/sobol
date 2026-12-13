@@ -14,6 +14,12 @@ compiler=${CXX:-g++-14}
 pricing_flags=()
 if grep -q 'price_rainbow_net(' "$mc/src/simd_mc/structured/engine_simd.hpp"; then
     pricing_flags=(-DENHANCED)
+    if grep -q 'price_phoenix_array(' "$mc/src/simd_mc/structured/engine_simd.hpp"; then
+        pricing_flags+=(-DHAVE_PHOENIX_ARRAY)
+    fi
+    if grep -rqw PCA "$mc/src/simd_mc/structured"; then
+        pricing_flags+=(-DHAVE_PCA)
+    fi
 else
     echo "Using the original simd_mc APIs for both builds. Opt-in pricing experiments are unavailable."
 fi

@@ -1,4 +1,5 @@
 #include "sobol/path_net.hpp"
+#include "sobol/owen_sampler.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -181,6 +182,28 @@ TEST(correctness, random_access_full_width_indices) {
     }
 }
 
+TEST(correctness, prepared_owen_matches_random_access) {
+    std::mt19937 rng(711);
+    for (uint32_t d : {0u, 3u, uint32_t(sobol_data::NUM_DIMS - W)}) {
+        const uint32_t seed = rng();
+        const OwenSampler sample(d, seed);
+        const auto check = [&](uint32_t n) {
+            CHECK(stdx::all_of(sample(n) == sample_owen(n, d, seed)),
+                  "prepared Owen mismatch n=%u d=%u", n, d);
+        };
+        for (unsigned b = 0; b < 32; ++b) check(1u << b);
+        check(0);
+        check(UINT32_MAX);
+        for (unsigned i = 0; i < 4096; ++i) check(rng());
+    }
+    for (uint32_t d : {uint32_t(sobol_data::NUM_DIMS - W + 1), UINT32_MAX}) {
+        bool rejected = false;
+        try { (void)OwenSampler(d, 0); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        CHECK(rejected, "invalid dimension block d=%u", d);
+    }
+}
+
 TEST(correctness, index_zero_is_origin_unscrambled) {
     for (uint32_t D : {1u, 7u, uint32_t(W), uint32_t(W) + 1u,
         2u * uint32_t(W), 500u}) {
@@ -231,14 +254,17 @@ TEST(correctness, power_of_two_index_boundary) {
         Generator<Scramble::Owen> gen(8, 42);
         gen.skip_to(target);
         std::vector<float> p(gen.padded_dims());
-        alignas(64) float ra[W];
         for (uint32_t n = target; n < target + 4; ++n) {
             gen.next(p.data());
-            sample_owen(n, 0, 42).copy_to(ra, stdx::element_aligned);
-            for (uint32_t d = 0; d < 8; ++d)
-                CHECK(p[d] == ra[d],
-                    "Owen around 2^%u n=%u d=%u got=%.8f want=%.8f",
-                    k, n, d, p[d], ra[d]);
+            for (uint32_t base = 0; base < gen.num_dims(); base += W) {
+                const auto ref = sample_owen(n, base, 42);
+                for (uint32_t lane = 0; lane < W && base + lane < gen.num_dims(); ++lane) {
+                    const auto d = base + lane;
+                    CHECK(p[d] == ref[lane],
+                        "Owen around 2^%u n=%u d=%u got=%.8f want=%.8f",
+                        k, n, d, p[d], ref[lane]);
+                }
+            }
         }
     }
 }
@@ -585,6 +611,17 @@ TEST(statistics, linear_matrix_strata_and_replay) {
     std::vector<float> values(n * dims), replay(values.size());
     Generator<Scramble::LinearMatrixShift> g(dims, 72);
     g.generate_packed(n, values.data());
+    // The two-dimensional Rainbow net uses only a prefix of a SIMD block.
+    // Skipping the padded matrices must leave both requested dimensions intact.
+    PathNet net(2, 72, Scramble::LinearMatrixShift);
+    PathNet::Cursor cursor(net);
+    for (unsigned i = 0; i < n; i += W, cursor.advance_block()) {
+        for (unsigned d = 0; d < net.num_dims(); ++d) {
+            const auto points = uint_to_float01(cursor.words(d));
+            for (unsigned lane = 0; lane < W; ++lane)
+                CHECK(points[lane] == values[(i + lane) * dims + d], "LMS prefix i=%u d=%u", i + lane, d);
+        }
+    }
     for (unsigned d = 0; d < dims; ++d) {
         std::array<bool, n> used{};
         for (unsigned i = 0; i < n; ++i) {

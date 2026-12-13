@@ -38,6 +38,14 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+      - name: Test four-lane SIMD
+        if: matrix.cxx == 'g++-14'
+        run: |
+          cmake -S . -B build-portable -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=g++-14 -DSIMD_MC_NATIVE_ARCH=OFF
+          cmake --build build-portable --target test_sobol
+          ctest --test-dir build-portable --output-on-failure
+
       - name: Package
         run: cpack --config build/CPackConfig.cmake -B dist
 
@@ -52,17 +60,19 @@ jobs:
           cat > CMakeLists.txt <<'EOF'
           cmake_minimum_required(VERSION 3.25)
           project(consumer LANGUAGES CXX)
-          find_package(simd_mc_sobol 0.1 REQUIRED)
+          find_package(simd_mc_sobol 0.2 CONFIG REQUIRED)
           add_executable(consumer main.cpp)
           target_link_libraries(consumer PRIVATE simd_mc_sobol::simd_mc_sobol)
           EOF
           cat > main.cpp <<'EOF'
-          #include <sobol/sobol.hpp>
+          #include <sobol/owen_sampler.hpp>
           int main() {
               sobol::Generator<> gen(4);
               float point[64];
               gen.generate(1, point);
-              return gen.index() == 1 ? 0 : 1;
+              const sobol::OwenSampler sample(0, 42);
+              return gen.index() == 1 &&
+                  sobol::stdx::all_of(sample(123456u) == sobol::sample_owen(123456u, 0, 42)) ? 0 : 1;
           }
           EOF
           cmake -S . -B build -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/prefix" -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}

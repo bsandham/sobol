@@ -24,6 +24,22 @@ int main() {
 rows of `padded_dims()` floats, rounding up to a whole SIMD chunk. Ignore any trailing lanes.
 Both layouts advance the same sequence, and requested coordinates are independent of SIMD width.
 
+## Random access with a fixed seed and dimensions
+
+For many unrelated indices in the same block of `sobol::W` dimensions, build
+one sampler and reuse it across calls or workers.
+
+```cpp
+#include <sobol/owen_sampler.hpp>
+
+const sobol::OwenSampler sample(0, 42); // first dimension, seed
+const auto point = sample(123456u);     // identical to sample_owen(123456u, 0, 42)
+```
+
+The entire block must fit within the 1000 dimensions. Each sampler holds
+1024 SIMD vectors of lookup data (32 KiB with AVX2). Use `sample_owen` for
+occasional lookups and `Generator` for consecutive points.
+
 ## SIMD across Monte Carlo paths
 
 For a simulation that advances multiple paths together, use a shared `PathNet`

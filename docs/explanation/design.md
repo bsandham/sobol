@@ -81,6 +81,13 @@ conversion. AVX2 uses byte shuffles for the final reversal and uses GFNI when en
 time. AVX-512BW with GFNI uses a 512-bit affine transform and byte shuffle.
 `sample_owen()` accumulates reversed direction words for the set Gray bits directly.
 
+For repeated random access, `OwenSampler` precomputes those XORs for each
+possible value of each of the four index bytes. This works because the Gray
+transform is linear over XOR. For instance, setting index bit 8 changes Gray
+bits 8 and 7, so the entry for byte 1 includes both directions. Each lookup
+uses four vector loads and three XORs before the same hash and float conversion.
+The tables belong to the sampler and are read-only during sampling.
+
 Buffered generation normally processes four aligned point indices at a time. Within each
 group, the three points after the first differ from it by the fixed direction-word XORs
 `V0`, `V0 ^ V1` and `V1`. With AVX2, padded calls use 16-point blocks when the start index is

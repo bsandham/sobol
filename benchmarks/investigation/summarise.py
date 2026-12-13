@@ -7,7 +7,8 @@ from statistics import mean, median, stdev
 import sys
 
 # Independent quadratures described in README.md.
-reference = {"rainbow": 15.518527745, "replicates8": 15.518527745, "barrier": 10.370626}
+reference = {"rainbow": 15.518527745, "rainbow_lms": 15.518527745,
+             "replicates8": 15.518527745, "barrier": 10.370626}
 root = Path(sys.argv[1])
 has_enhanced = (root / "legacy-1.csv").exists()
 modes = ("baseline", "candidate", "legacy") if has_enhanced else ("baseline", "candidate")
@@ -42,6 +43,11 @@ print("kernel dimensions baseline_ns candidate_ns speedup")
 for key, base in kernels["baseline"].items():
     new = kernels["candidate"][key]
     print(*key, f"{base:.5f}", f"{new:.5f}", f"{base/new:.2f}x")
+
+for (name, dims), ns in kernels["candidate"].items():
+    if name == "prepared_owen":
+        direct = kernels["candidate"]["sample_owen", dims]
+        print(f"Prepared vs direct Owen (candidate, {dims} dims): {ns:.5f} ns, {direct/ns:.2f}x")
 
 
 def read_prices(path):

@@ -104,10 +104,10 @@ namespace sobol {
         // With the most significant digit first, a unit lower triangular
         // matrix preserves every leading-digit stratification. Multiply its
         // columns into the direction words once, outside the point loop.
-        inline std::vector<uint32_t> linear_directions(uint32_t stride, uint64_t key,
+        inline std::vector<uint32_t> linear_directions(uint32_t dims, uint32_t stride, uint64_t key,
                                                        unsigned discard) {
             std::vector<uint32_t> rows(sobol_data::NUM_BITS * stride);
-            for (uint32_t d = 0; d < stride; ++d) {
+            for (uint32_t d = 0; d < dims; ++d) {
                 std::array<uint32_t, 32> columns;
                 for (unsigned b = 0; b < 32; ++b) {
                     const uint32_t diagonal = 1u << b;
@@ -236,7 +236,7 @@ namespace sobol {
             }
             if constexpr (Mode == Scramble::LinearMatrixShift) {
                 const auto key = detail::mix64(seed);
-                linear_ = detail::linear_directions(padded_dims(), key, 9);
+                linear_ = detail::linear_directions(num_dims_, padded_dims(), key, 9);
                 initial_.resize(n_chunks_);
                 for (std::size_t i = 0; i < n_chunks_; ++i)
                     initial_[i] = UIntV([&](auto lane) {

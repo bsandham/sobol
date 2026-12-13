@@ -30,7 +30,7 @@ public:
         stride_ = uint32_t((dims + W - 1) / W * W);
         const auto key = detail::mix64(seed);
         if (mode == Scramble::LinearMatrixShift)
-            linear_ = detail::linear_directions(stride_, key, 0);
+            linear_ = detail::linear_directions(dims, stride_, key, 0);
         shifts_.resize(stride_);
         offsets_.reserve(dims);
         for (uint32_t d = 0; d < dims; ++d) {

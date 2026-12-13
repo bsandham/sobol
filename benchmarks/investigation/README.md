@@ -1,5 +1,75 @@
 # Where Sobol speed matters in simd_mc
 
+## Compare the two changes independently
+
+From the Sobol checkout, run the following command with a full Git history
+in each repository. Replace 2 with an available logical CPU.
+
+```bash
+python3 benchmarks/investigation/paired.py ../simd_mc 2
+```
+
+[paired.py](paired.py) builds the same [pricing driver](pricing.cpp) four
+ways. It starts with Sobol `ef62ce0` and simd_mc `34d8644`, substitutes each
+working tree separately, then uses both. It checks every product, path
+count and seed index, rejects inconsistent repeats and requires identical
+12-decimal prices when only Sobol changes. It reports any differences from
+changing the pricing engine. The working trees must support indexed pricing.
+The older [reproduction script](#reproduce) uses earlier baselines.
+
+The driver also compares `price_rainbow` and `price_rainbow_net` in the
+combined build. It reports the first power of two from 512 to 32,768 paths
+that meets an absolute RMSE target of 0.05 per 100 notional on 512 seeds.
+Each seed counts once, regardless of the number of timing runs. The same
+seeds select and evaluate the grid point, so this is an observed comparison
+on that grid. It does not certify an error bound on unseen seeds.
+
+| Payoff | Strike ratio | Years | Volatility | Correlation | Reference |
+|---|---:|---:|---:|---:|---:|
+| Best-of call | 1.00 | 1 | 20% | 0.50 | 15.518527745 |
+| Worst-of call | 1.10 | 1 | 20% | 0.50 | 2.533978598 |
+| Best-of put | 1.05 | 0.5 | 20% | −0.50 | 1.467825224 |
+| Worst-of put | 0.90 | 2 | 25% | 0.90 | 6.917788941 |
+
+Both assets use the volatility in the table, spot and reference levels of
+100, zero dividends and a 5% rate. For a standard normal driver z, integrate twice the
+discounted single-asset payoff times the normal density and
+Φ(±z√((1−ρ)/(1+ρ))). Use + for the maximum and − for the minimum.
+Midpoint quadrature with one million bins over the in-the-money portion
+of [−10, 10] gives the references above. Conditioning instead on the
+absolute difference of the two drivers gave the same nine decimal places.
+
+## Fixed-dimension random access and small nets
+
+With [simd_mc at 34d8644](https://github.com/bsandham/simd_mc/tree/34d8644),
+the indexed Rainbow and Phoenix engines use `PathNet` and consume pairs of
+raw words. The barrier engine shifts a fixed set of lane words. Neither
+uses `sample_owen` in the pricing loop.
+
+Two separate comparisons on an i5-14600KF under WSL, GCC 14.2, AVX2,
+`-O3 -march=native -DNDEBUG`, pinned to logical CPU 2:
+
+* **Random access.** In `kernels.cpp`, `OwenSampler` vs `sample_owen` gave
+  a median 5.47× speedup (3.53–8.66× across five processes). Each process
+  compared medians of 17 trials after two warmups, storing all eight
+  dimensions for 65,536 random 32-bit indices. A trial includes building
+  one sampler. The lookup tables cost 32 KiB at this width.
+* **Pricing.** Compiling `pricing.cpp` twice with `-DENHANCED -ffast-math`
+  and OpenMP off, holding simd_mc fixed and changing only the Sobol include
+  path from `ef62ce0` to the updated headers, reduced 512-path LMS Rainbow
+  from 5.274 µs (5.266–5.498) to 4.790 µs (4.778–4.834). These are medians
+  and ranges of five alternating runs, each taking the median over 512
+  seeds. Only two dimensions need scramble matrices, even though storage
+  rounds up to eight. The 8,192-path LMS Phoenix case uses all eight
+  dimensions and showed no clear benefit. All 6,784 prices in each run
+  matched at the CSV's 12 decimal places.
+
+The older cross-repository comparison below uses different baselines.
+The reproduction script now checks for the experimental array and PCA APIs
+separately. On `34d8644` it runs the regular compact pricer and skips PCA.
+
+## Original investigation
+
 The [generator measurements](#generator-throughput) apply to Sobol alone.
 The pricing experiments also used a separate local build of simd_mc with
 `price_batch_paired`, `price_rainbow_net` and `price_phoenix_net`.
