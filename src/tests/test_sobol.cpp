@@ -370,6 +370,35 @@ TEST(correctness, batch_generate_matches_sequential) {
     }
 }
 
+// The batch test above is Owen-only; the None and DigitalShift branches of
+// generate() need the same parity check against sequential next() so a
+// future fast path in either branch has a regression net.
+template <Scramble Mode>
+static void check_batch_generate_matches_sequential(uint32_t seed) {
+    for (uint32_t start : {0u, 17u}) {
+        for (uint32_t count : {0u, 1u, 2u, 3u, 5u, 9u, 64u, 65u}) {
+            Generator<Mode> sequential(16, seed), batched(16, seed);
+            sequential.skip_to(start);
+            batched.skip_to(start);
+            const auto stride = batched.padded_dims();
+            std::vector<float> point(stride), batch(count * stride);
+            batched.generate(count, batch.data());
+            for (uint32_t i = 0; i < count; ++i) {
+                sequential.next(point.data());
+                CHECK(std::equal(point.begin(), point.end(), batch.begin() + i * stride),
+                    "batch parity start=%u count=%u point=%u", start, count, i);
+            }
+            CHECK(batched.index() == sequential.index(),
+                "batch index parity start=%u count=%u", start, count);
+        }
+    }
+}
+
+TEST(correctness, batch_generate_matches_sequential_unscrambled_and_shifted) {
+    check_batch_generate_matches_sequential<Scramble::None>(0);
+    check_batch_generate_matches_sequential<Scramble::DigitalShift>(42);
+}
+
 // generate_stream() is a separate code path (staging buffer, UNROLL_K
 // blocks, tail via next()): it must agree with generate() point for point,
 // including the first-point special case and the K-block boundaries.
