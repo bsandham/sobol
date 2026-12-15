@@ -233,6 +233,33 @@ TEST(correctness, dim_boundary_variants) {
     }
 }
 
+TEST(correctness, padded_dims_and_padding_lanes) {
+    // padded_dims() rounds the requested dimension count up to a whole
+    // number of SIMD vectors; D=1000 pads to the full 1008-wide table.
+    for (uint32_t D : {1u, uint32_t(W) - 1u, uint32_t(W), uint32_t(W) + 1u,
+                       2u * uint32_t(W), 1000u}) {
+        Generator<Scramble::None> gen(D);
+        const uint32_t want = ((D + uint32_t(W) - 1u) / uint32_t(W)) * uint32_t(W);
+        CHECK(gen.padded_dims() == want,
+            "D=%u padded_dims=%u want=%u", D, gen.padded_dims(), want);
+        CHECK(gen.num_dims() == D, "D=%u num_dims=%u", D, gen.num_dims());
+    }
+    CHECK(Generator<Scramble::None>(1000).padded_dims() == 1008u,
+        "D=1000 must pad to 1008");
+
+    // Trailing lanes below dimension 1000 hold real direction numbers and
+    // are documented as padding to ignore, but the lanes past the table
+    // (1000..1007) come from all-zero direction rows, so for the
+    // unscrambled generator they must stay exactly 0.0f for every point.
+    Generator<Scramble::None> gen(1000);
+    std::vector<float> pt(gen.padded_dims());
+    for (uint32_t i = 0; i < 16; ++i) {
+        gen.next(pt.data());
+        for (uint32_t d = 1000; d < gen.padded_dims(); ++d)
+            CHECK(pt[d] == 0.0f, "i=%u padding d=%u val=%.8f", i, d, pt[d]);
+    }
+}
+
 TEST(correctness, power_of_two_index_boundary) {
     for (uint32_t k = 1; k <= 12; ++k) {
         const uint32_t target = (1u << k) - 2u;
