@@ -25,6 +25,21 @@ with the population standard deviation. Throughput in Msamples/s counts requeste
 * The benchmark measures uniform generation into memory. Pricing also includes the normal
   transform and payoff evaluation.
 
+## Quick Bench
+
+Run the [interactive comparisons](https://github.com/bsandham/sobol#interactive-benchmarks)
+in Compiler Explorer. The links pin the headers by commit. To run the same example
+against your checkout, install Google Benchmark (`libbenchmark-dev` on Ubuntu)
+and use the following command on an AVX2/FMA host.
+
+```bash
+g++ -std=c++23 -O3 -mavx2 -mfma -Isrc benchmarks/quickbench/owen.cpp \
+    -lbenchmark -pthread -o /tmp/owen
+/tmp/owen
+```
+
+Replace `owen.cpp` with `lanes.cpp`, `layout.cpp` or `scramble.cpp` for the other comparisons.
+
 ## Compiler Explorer
 
 These Compiler Explorer examples isolate either the plain Sobol step or the Laine–Karras hash.

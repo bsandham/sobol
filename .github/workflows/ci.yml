@@ -25,7 +25,7 @@ jobs:
       - name: Install compiler
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ${{ matrix.cxx }} ninja-build
+          sudo apt-get install -y --no-install-recommends ${{ matrix.cxx }} ninja-build libbenchmark-dev
 
       - name: Configure
         run: >
@@ -37,6 +37,14 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+      - name: Smoke-test Quick Bench examples
+        if: matrix.cxx == 'g++-14'
+        run: |
+          for src in benchmarks/quickbench/*.cpp; do
+            g++-14 -std=c++23 -O3 -mavx2 -mfma -Isrc "$src" -lbenchmark -pthread -o /tmp/quickbench
+            /tmp/quickbench --benchmark_min_time=1x
+          done
 
       - name: Test four-lane SIMD
         if: matrix.cxx == 'g++-14'

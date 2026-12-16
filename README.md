@@ -24,6 +24,21 @@ int main() {
 rows of `padded_dims()` floats, rounding up to a whole SIMD chunk. Ignore any trailing lanes.
 Both layouts advance the same sequence, and requested coordinates are independent of SIMD width.
 
+## Interactive benchmarks
+
+Open a Quick Bench chart in Compiler Explorer and edit the code to rerun it.
+
+| Benchmark | What to try |
+|---|---|
+| [Direct vs prepared Owen sampling](https://godbolt.org/z/cTKx3WMPe) | Change the number of random indices. The example checks identical coordinates and excludes sampler construction. |
+| [Scalar vs SIMD](https://godbolt.org/z/sGcW1ve44) | Compare the same block of dimensions at 1,024 random indices. |
+| [Padded vs packed output](https://godbolt.org/z/84681WW4e) | Compare 7, 8 and 9 dimensions across an AVX2 vector boundary. |
+| [Digital shift, LMS and Owen](https://godbolt.org/z/P9ec58Pn1) | Change the dimension count to compare generation costs after setup. |
+
+Compare CPU times within one run. Scrambling cost alone says little about integration
+error. The links pin the headers. CI runs the [examples](benchmarks/quickbench)
+against the current checkout.
+
 ## Random access with a fixed seed and dimensions
 
 For many unrelated indices in the same block of `sobol::W` dimensions, build
