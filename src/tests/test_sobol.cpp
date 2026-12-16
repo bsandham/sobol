@@ -160,13 +160,19 @@ TEST(correctness, streaming_matches_scalar_reference) {
 
 TEST(correctness, simd_random_access_matches_scalar) {
     alignas(64) float buf[W];
-    const std::size_t check_dims = std::min<std::size_t>(W, 8);
-    for (uint32_t n = 0; n < 100; ++n) {
-        FloatV v = sample_raw(n, 0);
-        v.copy_to(buf, stdx::element_aligned);
-        for (std::size_t j = 0; j < check_dims; ++j)
-            CHECK_NEAR(buf[j], scalar_sample(n, uint32_t(j)), 1e-6,
-                "n=%u d=%zu", n, j);
+    // Non-zero chunk offsets too: gray_accumulate indexes
+    // DIRECTIONS_T[bit][dim_start], so an off-by-chunk error in the offset
+    // would pass a dim_start=0-only test. 1000-W ends exactly at the last
+    // real dimension for every width.
+    for (uint32_t dim_start : {0u, uint32_t(W), 2u * uint32_t(W),
+                               1000u - uint32_t(W)}) {
+        for (uint32_t n = 0; n < 100; ++n) {
+            FloatV v = sample_raw(n, dim_start);
+            v.copy_to(buf, stdx::element_aligned);
+            for (std::size_t j = 0; j < W; ++j)
+                CHECK_NEAR(buf[j], scalar_sample(n, dim_start + uint32_t(j)),
+                    1e-6, "n=%u d=%u", n, dim_start + uint32_t(j));
+        }
     }
 }
 
@@ -588,15 +594,23 @@ TEST(reproducibility, owen_seeds_produce_distinct_sequences) {
 }
 
 TEST(reproducibility, owen_streaming_matches_random_access) {
-    Generator<Scramble::Owen> gen(uint32_t(W), 42);
-    std::vector<float> pt(gen.padded_dims());
     alignas(64) float ra[W];
-    for (uint32_t n = 0; n < 100; ++n) {
-        gen.next(pt.data());
-        FloatV v = sample_owen(n, 0, 42);
-        v.copy_to(ra, stdx::element_aligned);
-        for (std::size_t d = 0; d < W; ++d)
-            CHECK_NEAR(pt[d], ra[d], 1e-6, "n=%u d=%zu", n, d);
+    // dim_start=0 plus later chunks: sample_owen offsets into the reversed
+    // direction rows and derive_seeds' iota by dim_start, neither of which a
+    // first-chunk-only comparison exercises. 1000-W ends exactly at the last
+    // real dimension for every width.
+    for (uint32_t dim_start : {0u, uint32_t(W), 2u * uint32_t(W),
+                               1000u - uint32_t(W)}) {
+        Generator<Scramble::Owen> gen(dim_start + uint32_t(W), 42);
+        std::vector<float> pt(gen.padded_dims());
+        for (uint32_t n = 0; n < 100; ++n) {
+            gen.next(pt.data());
+            FloatV v = sample_owen(n, dim_start, 42);
+            v.copy_to(ra, stdx::element_aligned);
+            for (std::size_t d = 0; d < W; ++d)
+                CHECK_NEAR(pt[dim_start + d], ra[d], 1e-6,
+                    "n=%u d=%zu", n, dim_start + d);
+        }
     }
 }
 
