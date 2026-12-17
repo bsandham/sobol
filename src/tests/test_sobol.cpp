@@ -176,6 +176,22 @@ TEST(correctness, simd_random_access_matches_scalar) {
     }
 }
 
+TEST(correctness, scalar_sample_matches_sample_raw_at_high_dimensions) {
+    // Cross-check DIRECTIONS[dim][bit] (scalar_sample) against
+    // DIRECTIONS_T[bit][dim] (sample_raw) at dimensions the low-dimension
+    // reference tests never reach. d=999 is the last real dimension; its
+    // chunk start depends on W, so derive it rather than assuming a width.
+    alignas(64) float buf[W];
+    for (uint32_t d : {100u, 500u, 999u}) {
+        const uint32_t dim_start = d - d % uint32_t(W);
+        for (uint32_t n : {0u, 1u, 2u, 17u, 1000u}) {
+            sample_raw(n, dim_start).copy_to(buf, stdx::element_aligned);
+            CHECK(scalar_sample(n, d) == buf[d % W],
+                  "n=%u d=%u dim_start=%u", n, d, dim_start);
+        }
+    }
+}
+
 TEST(correctness, random_access_full_width_indices) {
     std::mt19937 rng(771);
     for (unsigned i = 0; i < 4096; ++i) {
