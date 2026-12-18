@@ -192,6 +192,39 @@ TEST(correctness, scalar_sample_matches_sample_raw_at_high_dimensions) {
     }
 }
 
+TEST(correctness, direction_tables_are_transposes) {
+    // The generated header carries both layouts; a transposition or padding
+    // slip would otherwise surface only indirectly through golden hashes.
+    // Count mismatches instead of CHECKing per entry so a broken table
+    // reports its first bad cell, not 32k lines.
+    uint32_t mismatches = 0, first_d = 0, first_b = 0;
+    for (uint32_t d = 0; d < sobol_data::PADDED_DIMS; ++d) {
+        for (uint32_t b = 0; b < sobol_data::NUM_BITS; ++b) {
+            if (sobol_data::DIRECTIONS[d][b] != sobol_data::DIRECTIONS_T[b][d]) {
+                if (mismatches == 0) { first_d = d; first_b = b; }
+                ++mismatches;
+            }
+        }
+    }
+    CHECK(mismatches == 0,
+          "%u transpose mismatches, first at d=%u b=%u: %08x vs %08x",
+          mismatches, first_d, first_b,
+          sobol_data::DIRECTIONS[first_d][first_b],
+          sobol_data::DIRECTIONS_T[first_b][first_d]);
+
+    uint32_t nonzero_padding = 0;
+    for (uint32_t d = sobol_data::NUM_DIMS; d < sobol_data::PADDED_DIMS; ++d)
+        for (uint32_t b = 0; b < sobol_data::NUM_BITS; ++b)
+            nonzero_padding += sobol_data::DIRECTIONS[d][b] != 0u;
+    CHECK(nonzero_padding == 0, "%u non-zero padding entries",
+          nonzero_padding);
+
+    // Dimension 0 is the van der Corput sequence: v_b = 2^-(b+1).
+    for (uint32_t b = 0; b < sobol_data::NUM_BITS; ++b)
+        CHECK(sobol_data::DIRECTIONS[0][b] == (1u << (31 - b)),
+              "DIRECTIONS[0][%u]=%08x", b, sobol_data::DIRECTIONS[0][b]);
+}
+
 TEST(correctness, random_access_full_width_indices) {
     std::mt19937 rng(771);
     for (unsigned i = 0; i < 4096; ++i) {
