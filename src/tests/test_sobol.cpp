@@ -961,8 +961,25 @@ TEST(concurrency, free_functions_deterministic_under_parallelism) {
 
 int main(int argc, char** argv) {
     const char* filter = nullptr;
-    for (int i = 1; i < argc; ++i)
-        if (std::strncmp(argv[i], "--filter=", 9) == 0) filter = argv[i] + 9;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strncmp(argv[i], "--filter=", 9) == 0 && argv[i][9] != '\0') {
+            filter = argv[i] + 9;
+        } else {
+            std::fprintf(stderr, "Usage: %s [--filter=<category>]\n", argv[0]);
+            return 2;
+        }
+    }
+    if (filter) {
+        bool any = false;
+        for (const auto& tc : tf::registry())
+            if (std::strcmp(tc.category, filter) == 0) any = true;
+        if (!any) {
+            std::fprintf(stderr,
+                "No tests in category '%s'.\nUsage: %s [--filter=<category>]\n",
+                filter, argv[0]);
+            return 2;
+        }
+    }
 
     std::printf("Sobol test suite  (SIMD width W = %zu, %zu tests registered)\n\n",
         W, tf::registry().size());
