@@ -66,6 +66,35 @@ and countr_zero(b + W), with direction 31 at wrap. Only the anchor changes
 between blocks. The lane offsets cost 4 × W bytes per dimension.
 Keep a common seed across all partitions of one net.
 
+## Exporting path coordinates
+
+`PathNet::packed_basis()` returns an owning vector of `PathBasis` records.
+Each record covers two consecutive dimensions. Dimension 2p occupies the low
+32 bits of record p, and 2p+1 the high 32 bits. If the last dimension is
+unpaired, the high half is zero. Request an even number of dimensions if a
+transform needs pairs of random words, even for its final scalar output.
+
+The export folds Gray coding into the directions. Flipping bit b of the
+binary index toggles Gray bits b and b−1 (only bit 0 for b = 0). The
+corresponding direction XOR is `delta[b]`. To recover a packed coordinate,
+start with `shift` and XOR the deltas for the set bits of the path ID.
+
+```cpp
+std::uint64_t coordinate(const sobol::PathBasis& pair, std::uint32_t id) {
+    auto result = pair.shift;
+    while (id) {
+        result ^= pair.delta[std::countr_zero(id)];
+        id &= id - 1;
+    }
+    return result;
+}
+```
+
+Include `<sobol/path_net.hpp>` to produce the data with C++23. A consumer
+that only needs the record layout can include `<sobol/path_basis.hpp>`
+without SIMD headers. The records contain no pointers or SIMD-width-dependent
+fields. The export does not change the net or any cursor.
+
 ## Owen seeds
 
 Per-chunk seeds come from `derive_seeds(base_seed, dim_indices)`, a cheap integer mix of the base

@@ -95,6 +95,32 @@ static double ks_stat(std::vector<float>& xs) {
 
 
 
+TEST(correctness, packed_basis_matches_path_cursor) {
+    for (auto mode : {Scramble::None, Scramble::DigitalShift, Scramble::LinearMatrixShift}) {
+        for (uint32_t dims : {1u, 2u, 17u, 999u, 1000u}) {
+            const PathNet net(dims, 0xabcdef0123456789ULL, mode);
+            const auto pairs = net.packed_basis();
+            CHECK(pairs.size() == (dims + 1) / 2, "wrong basis size");
+            PathNet::Cursor cursor(net);
+            auto check_id = [&](uint32_t id) {
+                cursor.seek_block(id / W * W);
+                for (uint32_t d = 0; d < dims; d += 2) {
+                    const auto& pair = pairs[d / 2];
+                    uint64_t word = pair.shift;
+                    for (auto bits = id; bits; bits &= bits - 1)
+                        word ^= pair.delta[std::countr_zero(bits)];
+                    const uint32_t lo = cursor.words(d)[id % W];
+                    const uint32_t hi = d + 1 < dims ? cursor.words(d + 1)[id % W] : 0;
+                    CHECK(uint32_t(word) == lo && uint32_t(word >> 32) == hi,
+                          "basis mismatch dims=%u d=%u id=%u", dims, d, id);
+                }
+            };
+            for (uint32_t id : {0u, 0x00ffffffu, 0x01000000u, 0x89abcdefu, ~0u}) check_id(id);
+            for (unsigned bit = 0; bit < 32; ++bit) check_id(1u << bit);
+        }
+    }
+}
+
 TEST(correctness, path_blocks_across_seeks_and_wrap) {
     for (auto mode : {Scramble::None, Scramble::DigitalShift, Scramble::LinearMatrixShift}) {
         PathNet net(1000, 42, mode);

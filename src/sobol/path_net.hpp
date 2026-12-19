@@ -1,4 +1,5 @@
 #pragma once
+#include "path_basis.hpp"
 #include "sobol.hpp"
 #include <stdexcept>
 
@@ -46,6 +47,31 @@ public:
     }
 
     uint32_t num_dims() const noexcept { return uint32_t(offsets_.size()); }
+
+    /// Export an independent copy of the binary-index basis for random access.
+    /// XOR shift with delta[b] for every set bit b of the 32-bit path ID.
+    /// An unpaired final dimension has zero in the high half of every word.
+    [[nodiscard]] std::vector<PathBasis> packed_basis() const {
+        const auto dims = num_dims();
+        std::vector<PathBasis> result((dims + 1) / 2);
+        for (uint32_t d = 0; d < dims; d += 2) {
+            auto pack = [d, dims](const uint32_t* words) {
+                const uint64_t hi = d + 1 < dims ? words[d + 1] : 0;
+                return (hi << 32) | words[d];
+            };
+            auto& pair = result[d / 2];
+            pair.shift = pack(shifts_.data());
+            // Gray(i) = i XOR (i >> 1). Binary bit b toggles Gray bits b
+            // and b-1, with no lower neighbour for bit zero.
+            uint64_t previous = 0;
+            for (unsigned b = 0; b < 32; ++b) {
+                const uint64_t current = pack(row(b));
+                pair.delta[b] = current ^ previous;
+                previous = current;
+            }
+        }
+        return result;
+    }
 
     class Cursor {
         const PathNet& net_;

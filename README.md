@@ -78,8 +78,10 @@ void example() {
 ```
 
 Use `seek_block(first)` for a global path index divisible by `sobol::W`.
-The default is a digital shift. See the [design notes](docs/explanation/design.md)
-for seed and precision details.
+The default is a digital shift. To transfer indexed draws to a GPU or another
+random-access consumer, call `net.packed_basis()` once per net. The
+[packed coordinate layout](docs/explanation/design.md#exporting-path-coordinates)
+preserves the cursor's 32-bit words across SIMD widths.
 
 ## Build and test
 
