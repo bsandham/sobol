@@ -55,7 +55,7 @@ cmake --build build --target install
 ```
 
 ```cmake
-find_package(simd_mc_sobol 0.3 REQUIRED)
+find_package(simd_mc_sobol 0.4 REQUIRED)
 target_link_libraries(app PRIVATE simd_mc_sobol::simd_mc_sobol)
 ```
 
@@ -64,7 +64,7 @@ target_link_libraries(app PRIVATE simd_mc_sobol::simd_mc_sobol)
 For a checkout next to your application, add the dependency to your `MODULE.bazel`.
 
 ```python
-bazel_dep(name = "simd_mc_sobol", version = "0.3.0")
+bazel_dep(name = "simd_mc_sobol", version = "0.4.0")
 local_path_override(module_name = "simd_mc_sobol", path = "../sobol")
 ```
 

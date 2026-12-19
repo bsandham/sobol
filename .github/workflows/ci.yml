@@ -68,18 +68,23 @@ jobs:
           cat > CMakeLists.txt <<'EOF'
           cmake_minimum_required(VERSION 3.25)
           project(consumer LANGUAGES CXX)
-          find_package(simd_mc_sobol 0.3 CONFIG REQUIRED)
+          find_package(simd_mc_sobol 0.4 CONFIG REQUIRED)
           add_executable(consumer main.cpp)
           target_link_libraries(consumer PRIVATE simd_mc_sobol::simd_mc_sobol)
           EOF
           cat > main.cpp <<'EOF'
           #include <sobol/owen_sampler.hpp>
+          #include <sobol/path_net.hpp>
           int main() {
               sobol::Generator<> gen(4);
               float point[64];
               gen.generate(1, point);
               const sobol::OwenSampler sample(0, 42);
-              return gen.index() == 1 &&
+              const sobol::PathNet net(2, 42, sobol::Scramble::LinearMatrixShift);
+              const auto pair = net.packed_basis().front();
+              const sobol::PathNet::Cursor cursor(net);
+              return uint32_t(pair.shift ^ pair.delta[0]) == cursor.words(0)[1] &&
+                  gen.index() == 1 &&
                   sobol::stdx::all_of(sample(123456u) == sobol::sample_owen(123456u, 0, 42)) ? 0 : 1;
           }
           EOF
