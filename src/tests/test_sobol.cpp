@@ -1,4 +1,4 @@
-#include "sobol/path_net.hpp"
+#include "sobol/path_batch.hpp"
 #include "sobol/owen_sampler.hpp"
 
 #include <algorithm>
@@ -117,6 +117,27 @@ TEST(correctness, packed_basis_matches_path_cursor) {
             };
             for (uint32_t id : {0u, 0x00ffffffu, 0x01000000u, 0x89abcdefu, ~0u}) check_id(id);
             for (unsigned bit = 0; bit < 32; ++bit) check_id(1u << bit);
+        }
+    }
+}
+
+TEST(correctness, lms_batch_preserves_seed_order_and_global_bits) {
+    const std::array<uint64_t, 8> seeds{0, 42, ~0ULL, 9, 42, 11, 1, 23};
+    for (unsigned dims : {1u, 17u, 252u, 999u, 1000u}) {
+        for (unsigned last : {65535u, 65536u, ~0u}) {
+            const auto batch = detail::packed_lms(dims, seeds, last);
+            const auto pairs = (dims + 1) / 2;
+            CHECK(batch.size() == seeds.size() * pairs, "batch size");
+            for (unsigned r = 0; r < seeds.size(); ++r) {
+                const auto ref = PathNet(dims, seeds[r], Scramble::LinearMatrixShift).packed_basis();
+                for (unsigned p = 0; p < pairs; ++p) {
+                    const auto& actual = batch[r * pairs + p];
+                    CHECK(actual.shift == ref[p].shift, "seed order");
+                    const unsigned bits = last < 65536 ? 16 : 32;
+                    CHECK(std::equal(actual.delta, actual.delta + bits, ref[p].delta),
+                          "batch delta mismatch seed=%u pair=%u", r, p);
+                }
+            }
         }
     }
 }

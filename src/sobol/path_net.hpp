@@ -5,6 +5,8 @@
 
 namespace sobol {
 
+namespace detail { struct BatchExport; }
+
 /// Immutable randomised net for path-parallel Monte Carlo. Share one net
 /// across workers. Each cursor owns its position and borrows the net.
 /// The 64-bit shift schedule is distinct from Generator's legacy DigitalShift.
@@ -52,10 +54,18 @@ public:
     /// XOR shift with delta[b] for every set bit b of the 32-bit path ID.
     /// An unpaired final dimension has zero in the high half of every word.
     [[nodiscard]] std::vector<PathBasis> packed_basis() const {
+        std::vector<PathBasis> result((num_dims() + 1) / 2);
+        write_basis(result.data(), 32);
+        return result;
+    }
+
+private:
+    friend struct detail::BatchExport;
+
+    void write_basis(PathBasis* result, unsigned bits) const noexcept {
         const auto dims = num_dims();
         std::array<const uint32_t*, 32> directions;
-        for (unsigned b = 0; b < 32; ++b) directions[b] = row(b);
-        std::vector<PathBasis> result((dims + 1) / 2);
+        for (unsigned b = 0; b < bits; ++b) directions[b] = row(b);
         for (uint32_t d = 0; d < dims; d += 2) {
             auto pack = [d, dims](const uint32_t* words) {
                 const uint64_t hi = d + 1 < dims ? words[d + 1] : 0;
@@ -66,15 +76,15 @@ public:
             // Gray(i) = i XOR (i >> 1). Binary bit b toggles Gray bits b
             // and b-1, with no lower neighbour for bit zero.
             uint64_t previous = 0;
-            for (unsigned b = 0; b < 32; ++b) {
+            for (unsigned b = 0; b < bits; ++b) {
                 const uint64_t current = pack(directions[b]);
                 pair.delta[b] = current ^ previous;
                 previous = current;
             }
         }
-        return result;
     }
 
+public:
     class Cursor {
         const PathNet& net_;
         uint32_t index_;
