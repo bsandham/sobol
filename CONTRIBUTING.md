@@ -48,8 +48,8 @@ Please keep these invariants covered if your change touches them:
 * Requested coordinates agree across padded, packed, streaming and random-access generation.
 * Bulk calls preserve the generator state across split batches, `skip_to()` and index wraparound.
 * Owen-scrambled output is uniform and equidistributed enough to pass the statistics tests
-* the three `reproducibility` golden hashes stay pinned to their constants — if you change the
-  sequence on purpose, say so in the PR description and update all three at once
+* the four `reproducibility` golden hashes stay pinned to their constants — if you change the
+  sequence on purpose, say so in the PR description and update all four at once
 
 ## Style
 

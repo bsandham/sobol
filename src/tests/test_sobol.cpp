@@ -733,6 +733,19 @@ TEST(reproducibility, golden_hash_scramble_digital_shift) {
         (unsigned long long)h, (unsigned long long)EXPECTED);
 }
 
+TEST(reproducibility, golden_hash_scramble_linear_matrix_shift) {
+    Generator<Scramble::LinearMatrixShift> gen(golden::D, 0xC0FFEE);
+    std::vector<float> pt(gen.padded_dims());
+    uint64_t h = FNV_OFFSET;
+    for (uint32_t i = 0; i < golden::N; ++i) {
+        gen.next(pt.data());
+        h = fnv1a_update(h, pt.data(), golden::D * sizeof(float));
+    }
+    constexpr uint64_t EXPECTED = 0x8ea0e2ce0d8c12dc;  // pinned from a W=4 build; W-independent
+    CHECK(h == EXPECTED, "golden hash drift: got 0x%016llx want 0x%016llx",
+        (unsigned long long)h, (unsigned long long)EXPECTED);
+}
+
 TEST(statistics, owen_uniformity_range_and_mean) {
     constexpr uint32_t N = 1u << 14;
     Generator<Scramble::Owen> gen(8, 42);
