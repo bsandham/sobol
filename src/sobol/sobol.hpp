@@ -6,6 +6,8 @@
 #include <cassert>
 #include <cstring>
 #include <vector>
+#include <memory>
+#include <mutex>
 #include <bit>
 #include <concepts>
 #include <type_traits>
@@ -104,14 +106,14 @@ namespace sobol {
         // With the most significant digit first, a unit lower triangular
         // matrix preserves every leading-digit stratification. Multiply its
         // columns into the direction words once, outside the point loop.
-        inline std::vector<uint32_t> linear_directions(uint32_t dims, uint32_t stride, uint64_t key,
-                                                       unsigned discard) {
-            std::vector<uint32_t> rows(sobol_data::NUM_BITS * stride);
+        template<unsigned First, unsigned End>
+        inline void fill_linear(uint32_t* rows, uint32_t dims, uint32_t stride,
+                                uint64_t key, unsigned discard) noexcept {
             for (uint32_t d = 0; d < dims; ++d) {
                 // Walk matrix columns from the most significant bit, retaining
                 // the original bit number in the seed schedule.
-                std::array<uint32_t, 32> columns;
-                for (unsigned i = 0; i < 32; ++i) {
+                std::array<uint32_t, End> columns;
+                for (unsigned i = 0; i < End; ++i) {
                     const unsigned b = 31 - i;
                     const uint32_t diagonal = 1u << b;
                     const uint32_t bits = uint32_t(mix64(key + 1024 + d * 32 + b));
@@ -120,9 +122,9 @@ namespace sobol {
 
                 // Direction j has at most j+1 leading digits. Apply the same
                 // matrix column to W directions using a full-word lane mask.
-                static_assert(32 % W == 0);
-                alignas(64) uint32_t words[32];
-                for (unsigned j = 0; j < 32; j += W) {
+                static_assert(First % W == 0 && End % W == 0);
+                alignas(64) uint32_t words[End];
+                for (unsigned j = First; j < End; j += W) {
                     UIntV x(sobol_data::DIRECTIONS[d] + j, stdx::element_aligned);
                     UIntV word(0u);
                     for (unsigned i = 0; i < j + W; ++i) {
@@ -131,11 +133,36 @@ namespace sobol {
                     }
                     (word >> discard).copy_to(words + j, stdx::element_aligned);
                 }
-                for (unsigned j = 0; j < 32; ++j)
+                for (unsigned j = First; j < End; ++j)
                     rows[j * stride + d] = words[j];
             }
-            return rows;
         }
+
+        // IDs below 2^16 and their Gray codes use only the first 16 rows.
+        // Reserve all storage up front so advancing a cursor never allocates.
+        // Copies and concurrent cursors share the one-time upper-half fill.
+        class LinearDirections {
+            uint32_t dims_, stride_;
+            uint64_t key_;
+            unsigned discard_;
+            std::vector<uint32_t> rows_;
+            std::once_flag upper_;
+
+        public:
+            LinearDirections(uint32_t dims, uint32_t stride, uint64_t key, unsigned discard)
+                : dims_(dims), stride_(stride), key_(key), discard_(discard), rows_(32 * stride) {
+                fill_linear<0, 16>(rows_.data(), dims_, stride_, key_, discard_);
+            }
+
+            const uint32_t* row(unsigned bit) noexcept {
+                if (bit >= 16) {
+                    std::call_once(upper_, [this] {
+                        fill_linear<16, 32>(rows_.data(), dims_, stride_, key_, discard_);
+                    });
+                }
+                return rows_.data() + bit * stride_;
+            }
+        };
 
         // XOR only the mantissa. The exponent stays fixed throughout the recurrence.
         alignas(64) inline constexpr auto mantissa_directions = [] {
@@ -249,7 +276,7 @@ namespace sobol {
             }
             if constexpr (Mode == Scramble::LinearMatrixShift) {
                 const auto key = detail::mix64(seed);
-                linear_ = detail::linear_directions(num_dims_, padded_dims(), key, 9);
+                linear_ = std::make_shared<detail::LinearDirections>(num_dims_, padded_dims(), key, 9);
                 initial_.resize(n_chunks_);
                 for (std::size_t i = 0; i < n_chunks_; ++i)
                     initial_[i] = UIntV([&](auto lane) {
@@ -383,7 +410,7 @@ namespace sobol {
             if constexpr (Mode == Scramble::Owen)
                 return detail::reversed_directions[bit].data();
             else if constexpr (Mode == Scramble::LinearMatrixShift)
-                return linear_.data() + bit * padded_dims();
+                return linear_->row(bit);
             else if constexpr (shifted)
                 return detail::mantissa_directions[bit].data();
             else
@@ -808,7 +835,7 @@ namespace sobol {
         std::vector<UIntV> state_;
         std::vector<UIntV> owen_seeds_;
         std::vector<UIntV> initial_;
-        std::vector<uint32_t> linear_;
+        std::shared_ptr<detail::LinearDirections> linear_;
         std::vector<float> stream_staging_;
     };
 

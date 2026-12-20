@@ -13,11 +13,11 @@ class PathNet {
     static constexpr auto edge = std::countr_zero(W) - 1;
 
     const uint32_t* row(unsigned bit) const noexcept {
-        return linear_.empty() ? sobol_data::DIRECTIONS_T[bit] : linear_.data() + bit * stride_;
+        return linear_ ? linear_->row(bit) : sobol_data::DIRECTIONS_T[bit];
     }
 
     uint32_t stride_;
-    std::vector<uint32_t> linear_;
+    std::shared_ptr<detail::LinearDirections> linear_;
     std::vector<uint32_t> shifts_;
     std::vector<UIntV> offsets_;
 
@@ -31,7 +31,7 @@ public:
         stride_ = uint32_t((dims + W - 1) / W * W);
         const auto key = detail::mix64(seed);
         if (mode == Scramble::LinearMatrixShift)
-            linear_ = detail::linear_directions(dims, stride_, key, 0);
+            linear_ = std::make_shared<detail::LinearDirections>(dims, stride_, key, 0u);
         shifts_.resize(stride_);
         offsets_.reserve(dims);
         for (uint32_t d = 0; d < dims; ++d) {
@@ -53,6 +53,8 @@ public:
     /// An unpaired final dimension has zero in the high half of every word.
     [[nodiscard]] std::vector<PathBasis> packed_basis() const {
         const auto dims = num_dims();
+        std::array<const uint32_t*, 32> directions;
+        for (unsigned b = 0; b < 32; ++b) directions[b] = row(b);
         std::vector<PathBasis> result((dims + 1) / 2);
         for (uint32_t d = 0; d < dims; d += 2) {
             auto pack = [d, dims](const uint32_t* words) {
@@ -65,7 +67,7 @@ public:
             // and b-1, with no lower neighbour for bit zero.
             uint64_t previous = 0;
             for (unsigned b = 0; b < 32; ++b) {
-                const uint64_t current = pack(row(b));
+                const uint64_t current = pack(directions[b]);
                 pair.delta[b] = current ^ previous;
                 previous = current;
             }

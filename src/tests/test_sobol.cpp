@@ -121,6 +121,29 @@ TEST(correctness, packed_basis_matches_path_cursor) {
     }
 }
 
+TEST(concurrency, shared_lms_across_the_16_bit_boundary) {
+    // Independent v0.4.0 words for the unpaired final dimension.
+    const PathNet net(999, 0x123456789abcdef0ULL, Scramble::LinearMatrixShift);
+    std::atomic<bool> ok{true};
+    auto sample = [&] {
+        PathNet::Cursor cursor(net, 65536 - W);
+        if (cursor.words(998)[W - 1] != 0x162ce438u) ok = false;
+        cursor.advance_block();
+        if (cursor.words(998)[0] != 0x404ab135u) ok = false;
+        cursor.seek_block(0x80000000u);
+        if (cursor.words(998)[0] != 0x4e17f099u) ok = false;
+        const auto pair = net.packed_basis().back();
+        auto word = pair.shift;
+        for (auto delta : pair.delta) word ^= delta;
+        if (word != 0xe2621d55u) ok = false;
+    };
+    std::thread a(sample), b(sample);
+    sample();
+    a.join();
+    b.join();
+    CHECK(ok.load(), "LMS changed across a high seek, block advance or export");
+}
+
 TEST(correctness, path_blocks_across_seeks_and_wrap) {
     for (auto mode : {Scramble::None, Scramble::DigitalShift, Scramble::LinearMatrixShift}) {
         PathNet net(1000, 42, mode);
