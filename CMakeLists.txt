@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(simd_mc_sobol VERSION 0.4.0 LANGUAGES CXX)
+project(simd_mc_sobol VERSION 0.5.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)

@@ -114,7 +114,7 @@ find_package(simd_mc_sobol CONFIG REQUIRED)
 target_link_libraries(your_target PRIVATE simd_mc_sobol::simd_mc_sobol)
 ```
 
-`cpack --config build/CPackConfig.cmake -B dist` creates the same archive and
+`scripts/package.sh build dist` uses CPack and GNU tar to create the release archive and
 its SHA-256 checksum. CI extracts the archive and builds a standalone consumer.
 Pushing a `v<version>` tag matching the CMake project version publishes the
 tested archive after the CMake and Bazel jobs pass.

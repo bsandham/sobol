@@ -141,3 +141,18 @@ The two 32 × 1008 direction tables contain about 258 KB of `constexpr` data. Th
 uses an additional 33-row transposed table with bit-reversed words, including a zero row for
 the first point. Digital shift uses an additional mantissa table of 32 rows.
 LMS allocates 32 direction words per padded dimension at construction. The compiler can discard tables that a program does not reference.
+
+## Preparing linear scrambles
+
+The LMS matrix product works on consecutive Joe–Kuo direction words in
+parallel. Direction j (zero-based) contains at most j + 1 leading digits,
+so a SIMD block can stop after the last possible digit in its final lane.
+The scramble seed still uses the original bit number.
+
+A point ID below 65,536 and its Gray code both fit in 16 bits. The generator
+and path net prepare those first 16 directions immediately. They reserve
+storage for all 32 and fill the upper half once, on demand. This preserves
+the full coordinate precision and keeps shared cursors safe when several
+workers cross the boundary at once. Public `packed_basis()` always returns
+all 32 deltas. Consumers that prepare several independent seeds internally
+can distribute setup across workers without changing the seed order.

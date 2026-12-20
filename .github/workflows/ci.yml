@@ -46,6 +46,12 @@ jobs:
             /tmp/quickbench --benchmark_min_time=1x
           done
 
+      - name: Check parallel LMS preparation
+        if: matrix.cxx == 'g++-14'
+        run: |
+          g++-14 -std=c++23 -O3 -fopenmp -Isrc src/tests/test_sobol.cpp -o /tmp/test_omp
+          OMP_NUM_THREADS=4 /tmp/test_omp --filter=correctness
+
       - name: Test four-lane SIMD
         if: matrix.cxx == 'g++-14'
         run: |
@@ -55,7 +61,7 @@ jobs:
           ctest --test-dir build-portable --output-on-failure
 
       - name: Package
-        run: cpack --config build/CPackConfig.cmake -B dist
+        run: scripts/package.sh build dist
 
       - name: Extract package
         run: |
@@ -68,13 +74,13 @@ jobs:
           cat > CMakeLists.txt <<'EOF'
           cmake_minimum_required(VERSION 3.25)
           project(consumer LANGUAGES CXX)
-          find_package(simd_mc_sobol 0.4 CONFIG REQUIRED)
+          find_package(simd_mc_sobol 0.5 CONFIG REQUIRED)
           add_executable(consumer main.cpp)
           target_link_libraries(consumer PRIVATE simd_mc_sobol::simd_mc_sobol)
           EOF
           cat > main.cpp <<'EOF'
           #include <sobol/owen_sampler.hpp>
-          #include <sobol/path_net.hpp>
+          #include <sobol/path_batch.hpp>
           int main() {
               sobol::Generator<> gen(4);
               float point[64];
