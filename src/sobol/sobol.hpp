@@ -108,18 +108,31 @@ namespace sobol {
                                                        unsigned discard) {
             std::vector<uint32_t> rows(sobol_data::NUM_BITS * stride);
             for (uint32_t d = 0; d < dims; ++d) {
+                // Walk matrix columns from the most significant bit, retaining
+                // the original bit number in the seed schedule.
                 std::array<uint32_t, 32> columns;
-                for (unsigned b = 0; b < 32; ++b) {
+                for (unsigned i = 0; i < 32; ++i) {
+                    const unsigned b = 31 - i;
                     const uint32_t diagonal = 1u << b;
                     const uint32_t bits = uint32_t(mix64(key + 1024 + d * 32 + b));
-                    columns[b] = diagonal | (bits & (diagonal - 1));
+                    columns[i] = diagonal | (bits & (diagonal - 1));
                 }
-                for (unsigned j = 0; j < 32; ++j) {
-                    uint32_t word = 0;
-                    for (auto x = sobol_data::DIRECTIONS[d][j]; x; x &= x - 1)
-                        word ^= columns[std::countr_zero(x)];
-                    rows[j * stride + d] = word >> discard;
+
+                // Direction j has at most j+1 leading digits. Apply the same
+                // matrix column to W directions using a full-word lane mask.
+                static_assert(32 % W == 0);
+                alignas(64) uint32_t words[32];
+                for (unsigned j = 0; j < 32; j += W) {
+                    UIntV x(sobol_data::DIRECTIONS[d] + j, stdx::element_aligned);
+                    UIntV word(0u);
+                    for (unsigned i = 0; i < j + W; ++i) {
+                        word ^= (UIntV(0u) - (x >> 31)) & UIntV(columns[i]);
+                        x <<= 1;
+                    }
+                    (word >> discard).copy_to(words + j, stdx::element_aligned);
                 }
+                for (unsigned j = 0; j < 32; ++j)
+                    rows[j * stride + d] = words[j];
             }
             return rows;
         }
