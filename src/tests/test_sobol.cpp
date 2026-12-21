@@ -521,13 +521,16 @@ TEST(correctness, batch_generate_matches_sequential) {
     }
 }
 
-// The batch test above is Owen-only; the None and DigitalShift branches of
-// generate() need the same parity check against sequential next() so a
-// future fast path in either branch has a regression net.
+// The batch test above is Owen-only; the None, DigitalShift and
+// LinearMatrixShift branches of generate() need the same parity check
+// against sequential next() so a future fast path in any branch has a
+// regression net. LinearMatrixShift shares the generate_shift_block path
+// with DigitalShift but over prepared directions, and the wraparound start
+// pins that path across the 2^32 index boundary.
 template <Scramble Mode>
 static void check_batch_generate_matches_sequential(uint32_t seed) {
-    for (uint32_t start : {0u, 17u}) {
-        for (uint32_t count : {0u, 1u, 2u, 3u, 5u, 9u, 64u, 65u}) {
+    for (uint32_t start : {0u, 17u, 0xfffffff0u}) {
+        for (uint32_t count : {0u, 1u, 3u, 4u, 5u, 9u, 65u}) {
             Generator<Mode> sequential(16, seed), batched(16, seed);
             sequential.skip_to(start);
             batched.skip_to(start);
@@ -548,6 +551,7 @@ static void check_batch_generate_matches_sequential(uint32_t seed) {
 TEST(correctness, batch_generate_matches_sequential_unscrambled_and_shifted) {
     check_batch_generate_matches_sequential<Scramble::None>(0);
     check_batch_generate_matches_sequential<Scramble::DigitalShift>(42);
+    check_batch_generate_matches_sequential<Scramble::LinearMatrixShift>(42);
 }
 
 // generate_stream() is a separate code path (staging buffer, UNROLL_K
@@ -599,6 +603,7 @@ TEST(correctness, generate_stream_matches_batch) {
     for (uint32_t n_points : {1u, 2u, 3u, 4u, 5u, 6u, 7u, 9u, 17u}) {
         check_generate_stream_matches_batch<Scramble::None>(n_points, 0);
         check_generate_stream_matches_batch<Scramble::DigitalShift>(n_points, 42);
+        check_generate_stream_matches_batch<Scramble::LinearMatrixShift>(n_points, 42);
         check_generate_stream_matches_batch<Scramble::Owen>(n_points, 42);
     }
     check_generate_stream_matches_batch<Scramble::Owen>(17, 42, 2, 0xfffffffau);
@@ -678,6 +683,7 @@ static void check_zero_generate_is_noop(uint32_t seed) {
 TEST(correctness, zero_generate_is_noop) {
     check_zero_generate_is_noop<Scramble::None>(0);
     check_zero_generate_is_noop<Scramble::DigitalShift>(12345);
+    check_zero_generate_is_noop<Scramble::LinearMatrixShift>(12345);
     check_zero_generate_is_noop<Scramble::Owen>(42);
 }
 
