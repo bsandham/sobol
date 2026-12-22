@@ -201,6 +201,30 @@ TEST(correctness, path_blocks_across_seeks_and_wrap) {
     }
 }
 
+TEST(correctness, path_net_and_cursor_reject_bad_arguments) {
+    // Constructor validation is the only guard against out-of-table direction
+    // loads, so pin every rejection, not just the misaligned seek.
+    for (uint32_t dims : {0u, 1001u, UINT32_MAX}) {
+        bool rejected = false;
+        try { (void)PathNet(dims, 42); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        CHECK(rejected, "PathNet dims=%u not rejected", dims);
+    }
+    bool rejected = false;
+    try { (void)PathNet(16, 42, Scramble::Owen); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    CHECK(rejected, "PathNet Owen mode not rejected");
+
+    for (uint32_t dims : {1u, 1000u}) {
+        const PathNet net(dims, 42);
+        CHECK(net.num_dims() == dims, "num_dims=%u dims=%u", net.num_dims(), dims);
+        bool cursor_rejected = false;
+        try { (void)PathNet::Cursor(net, 1); }
+        catch (const std::invalid_argument&) { cursor_rejected = true; }
+        CHECK(cursor_rejected, "misaligned Cursor dims=%u not rejected", dims);
+    }
+}
+
 TEST(correctness, joe_kuo_reference_first_10) {
     const double expected[10][3] = {
         {0.0,    0.0,    0.0},    {0.5,    0.5,    0.5},
