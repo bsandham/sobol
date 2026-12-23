@@ -21,7 +21,7 @@ if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     set(SIMD_MC_TUNE "")
 endif()
 
-add_executable(test_sobol src/tests/test_sobol.cpp)
+add_executable(test_sobol src/tests/test_sobol.cpp src/tests/test_path_basis_header.cpp)
 target_link_libraries(test_sobol PRIVATE simd_mc_sobol)
 target_compile_options(test_sobol PRIVATE ${SIMD_MC_TUNE})
 

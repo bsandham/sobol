@@ -121,6 +121,39 @@ TEST(correctness, packed_basis_matches_path_cursor) {
     }
 }
 
+TEST(correctness, packed_basis_is_an_independent_copy) {
+    for (auto mode : {Scramble::None, Scramble::DigitalShift, Scramble::LinearMatrixShift}) {
+        const PathNet net(17, 0x123456789abcdef0ULL, mode);
+        auto first = net.packed_basis();
+        const auto second = net.packed_basis();
+        CHECK(first.size() == second.size(), "basis size changed between exports");
+        for (std::size_t i = 0; i < first.size(); ++i)
+            CHECK(std::memcmp(&first[i], &second[i], sizeof(PathBasis)) == 0,
+                  "repeated packed_basis exports differ at pair %zu", i);
+        // Mutating one export, then moving a cursor, must not disturb the
+        // other export, a fresh export, or the cursor's words.
+        for (auto& pair : first) {
+            pair.shift ^= ~0ULL;
+            for (auto& delta : pair.delta) delta ^= ~0ULL;
+        }
+        PathNet::Cursor cursor(net);
+        const uint32_t id = 0x89abcdefu;
+        cursor.advance_block();
+        cursor.seek_block(id & ~uint32_t(W - 1));
+        const auto fresh = net.packed_basis();
+        for (std::size_t i = 0; i < second.size(); ++i)
+            CHECK(std::memcmp(&second[i], &fresh[i], sizeof(PathBasis)) == 0,
+                  "mutating an export changed the net at pair %zu", i);
+        for (uint32_t d = 0; d < 17; d += 2) {
+            uint64_t word = second[d / 2].shift;
+            for (auto bits = id; bits; bits &= bits - 1)
+                word ^= second[d / 2].delta[std::countr_zero(bits)];
+            CHECK(uint32_t(word) == cursor.words(d)[id % W],
+                  "cursor disturbed by export mutation d=%u", d);
+        }
+    }
+}
+
 TEST(correctness, lms_batch_preserves_seed_order_and_global_bits) {
     const std::array<uint64_t, 8> seeds{0, 42, ~0ULL, 9, 42, 11, 1, 23};
     for (unsigned dims : {1u, 17u, 252u, 999u, 1000u}) {
