@@ -775,6 +775,30 @@ TEST(reproducibility, owen_seeds_produce_distinct_sequences) {
     CHECK(any_diff, "seeds 100 vs 200 produce identical output");
 }
 
+TEST(reproducibility, none_ignores_seed_and_digital_shift_seeds_differ) {
+    // The constructor documents the seed as ignored by Scramble::None; pin
+    // that, and that DigitalShift actually uses it (mirroring the Owen test
+    // above).
+    constexpr uint32_t D = 16, N = 64;
+    Generator<Scramble::None> n1(D, 100), n2(D, 200);
+    Generator<Scramble::DigitalShift> s1(D, 100), s2(D, 200);
+    std::vector<float> pn1(n1.padded_dims()), pn2(n2.padded_dims());
+    std::vector<float> ps1(s1.padded_dims()), ps2(s2.padded_dims());
+    bool shift_differs = false;
+    for (uint32_t i = 0; i < N; ++i) {
+        n1.next(pn1.data()); n2.next(pn2.data());
+        s1.next(ps1.data()); s2.next(ps2.data());
+        for (uint32_t d = 0; d < D; ++d) {
+            CHECK(pn1[d] == pn2[d],
+                  "None seed leaked at point %u dim %u: %g vs %g", i, d,
+                  double(pn1[d]), double(pn2[d]));
+            if (ps1[d] != ps2[d]) shift_differs = true;
+        }
+    }
+    CHECK(shift_differs,
+          "DigitalShift seeds 100 vs 200 produce identical output");
+}
+
 TEST(reproducibility, owen_streaming_matches_random_access) {
     alignas(64) float ra[W];
     // dim_start=0 plus later chunks: sample_owen offsets into the reversed
