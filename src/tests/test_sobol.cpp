@@ -543,8 +543,13 @@ TEST(correctness, skip_to_backwards_same_index_and_after_reset) {
     check_continuation(10);
 }
 
-TEST(correctness, reset_reproduces_fresh_sequence) {
-    Generator<Scramble::Owen> g1(16, 99), g2(16, 99);
+// reset() only clears index_ and restores state_ from the initial state,
+// so the shifted modes are the interesting case: their seed-derived
+// initial state must come back exactly, whether the generator advanced
+// sequentially or arrived mid-sequence via skip_to.
+template <Scramble Mode>
+void check_reset_reproduces_fresh_sequence() {
+    Generator<Mode> g1(16, 99), g2(16, 99);
     std::vector<float> a(g1.padded_dims()), b(g2.padded_dims());
     for (uint32_t i = 0; i < 37; ++i) g1.next(a.data());
     g1.reset();
@@ -555,6 +560,23 @@ TEST(correctness, reset_reproduces_fresh_sequence) {
             CHECK(a[d] == b[d], "post-reset i=%u d=%u a=%.8f b=%.8f",
                 i, d, a[d], b[d]);
     }
+    g1.skip_to(500);
+    g1.reset();
+    CHECK(g1.index() == 0u, "index after skip_to+reset = %u", g1.index());
+    g2.reset();
+    for (uint32_t i = 0; i < 10; ++i) {
+        g1.next(a.data()); g2.next(b.data());
+        for (uint32_t d = 0; d < 16; ++d)
+            CHECK(a[d] == b[d], "post-skip-reset i=%u d=%u a=%.8f b=%.8f",
+                i, d, a[d], b[d]);
+    }
+}
+
+TEST(correctness, reset_reproduces_fresh_sequence) {
+    check_reset_reproduces_fresh_sequence<Scramble::None>();
+    check_reset_reproduces_fresh_sequence<Scramble::DigitalShift>();
+    check_reset_reproduces_fresh_sequence<Scramble::LinearMatrixShift>();
+    check_reset_reproduces_fresh_sequence<Scramble::Owen>();
 }
 
 TEST(correctness, batch_generate_matches_sequential) {
