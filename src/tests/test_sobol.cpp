@@ -95,6 +95,61 @@ static double ks_stat(std::vector<float>& xs) {
 
 
 
+TEST(correctness, scramble_primitives) {
+    // reverse_bits: exact reversals and involution, lane by lane.
+    const struct { uint32_t in, out; } reversals[] = {
+        {0x00000000u, 0x00000000u}, {0x80000000u, 0x00000001u},
+        {0x00000001u, 0x80000000u}, {0x12345678u, 0x1e6a2c48u},
+        {0xffffffffu, 0xffffffffu},
+    };
+    for (const auto& c : reversals) {
+        const UIntV r = reverse_bits(UIntV(c.in));
+        const UIntV rr = reverse_bits(r);
+        for (std::size_t lane = 0; lane < W; ++lane) {
+            CHECK(r[lane] == c.out, "reverse_bits(%08x) lane %zu = %08x", c.in, lane, r[lane]);
+            CHECK(rr[lane] == c.in, "reverse_bits not an involution for %08x lane %zu", c.in, lane);
+        }
+    }
+    // lk_hash / owen_scramble: pinned outputs for fixed inputs, so a
+    // constant typo points here instead of failing a golden hash opaquely.
+    const struct { uint32_t x, seed, hash, owen; } pinned[] = {
+        {0x12345678u, 42u,         0x12e1de86u, 0x687261cdu},
+        {0xdeadbeefu, 0xabcdef01u, 0x10a42466u, 0x46421eb9u},
+        {0x00000001u, 7u,          0xd13a4886u, 0x904c1f26u},
+    };
+    for (const auto& c : pinned) {
+        const UIntV h = lk_hash(UIntV(c.x), UIntV(c.seed));
+        const UIntV o = owen_scramble(UIntV(c.x), UIntV(c.seed));
+        const UIntV h2 = lk_hash(UIntV(c.x), UIntV(c.seed));  // determinism
+        for (std::size_t lane = 0; lane < W; ++lane) {
+            CHECK(h[lane] == c.hash, "lk_hash(%08x, %08x) lane %zu = %08x", c.x, c.seed, lane, h[lane]);
+            CHECK(o[lane] == c.owen, "owen_scramble(%08x, %08x) lane %zu = %08x", c.x, c.seed, lane, o[lane]);
+            CHECK(h2[lane] == h[lane], "lk_hash not deterministic lane %zu", lane);
+        }
+    }
+    // Lane 0 with base seed 0 derives seed 0, and 0 is a fixed point of the
+    // Owen scramble there — correct behaviour, pinned so it is not
+    // "fixed" by mistake.
+    const UIntV seeds0 = derive_seeds(UIntV(0u), make_iota(0));
+    CHECK(seeds0[0] == 0u, "derive_seeds(0, iota)[0] = %08x", seeds0[0]);
+    CHECK(owen_scramble(UIntV(0u), seeds0)[0] == 0u,
+          "owen_scramble(0, derived seed 0) should stay 0");
+    // derive_seeds: pinned lane values, pairwise distinct lanes, and a
+    // different dim_start gives different seeds.
+    const uint32_t expected42[] = {0x2bdb246du, 0xb4e6702bu, 0x86ac86ebu, 0x29f77741u};
+    const UIntV seeds42 = derive_seeds(UIntV(42u), make_iota(0));
+    for (std::size_t lane = 0; lane < 4 && lane < W; ++lane)
+        CHECK(seeds42[lane] == expected42[lane],
+              "derive_seeds(42, iota)[%zu] = %08x", lane, seeds42[lane]);
+    const UIntV shifted = derive_seeds(UIntV(42u), make_iota(static_cast<uint32_t>(W)));
+    for (std::size_t i = 0; i < W; ++i) {
+        CHECK(shifted[i] != seeds42[i], "derive_seeds dim_start 0 vs W agree at lane %zu", i);
+        for (std::size_t j = i + 1; j < W; ++j)
+            CHECK(seeds42[i] != seeds42[j],
+                  "derive_seeds lanes %zu and %zu collide", i, j);
+    }
+}
+
 TEST(correctness, packed_basis_matches_path_cursor) {
     for (auto mode : {Scramble::None, Scramble::DigitalShift, Scramble::LinearMatrixShift}) {
         for (uint32_t dims : {1u, 2u, 17u, 999u, 1000u}) {
