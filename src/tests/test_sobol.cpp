@@ -1036,6 +1036,27 @@ TEST(statistics, kolmogorov_smirnov_marginals) {
         D, worst, 1.628 / std::sqrt(double(N)));
 }
 
+TEST(statistics, kolmogorov_smirnov_marginals_digital_shift) {
+    constexpr uint32_t N = 1u << 14, D = 16;
+    Generator<Scramble::DigitalShift> gen(D, 42);
+    std::vector<float> pt(gen.padded_dims());
+    std::vector<std::vector<float>> cols(D);
+    for (auto& c : cols) c.reserve(N);
+    for (uint32_t i = 0; i < N; ++i) {
+        gen.next(pt.data());
+        for (uint32_t d = 0; d < D; ++d) cols[d].push_back(pt[d]);
+    }
+    double worst = 0;
+    for (uint32_t d = 0; d < D; ++d) {
+        double k = ks_stat(cols[d]);
+        worst = std::max(worst, k);
+        CHECK(k < 0.005, "dim %u KS=%.5f", d, k);
+    }
+    std::printf("      [info] worst DigitalShift marginal KS over %u dims "
+        "= %.6f (MC 99%% crit ~ %.4f)\n",
+        D, worst, 1.628 / std::sqrt(double(N)));
+}
+
 TEST(statistics, projection_2d_stratification) {
     constexpr uint32_t k = 16;
     constexpr uint32_t N = k * k * 64;
@@ -1063,6 +1084,28 @@ TEST(statistics, projection_2d_stratification) {
             "pair (%u,%u) min=%u max=%u exp=%.1f dev=%.1f%%",
             pairs[p].first, pairs[p].second, mn, mx, expected_count, dev * 100);
     }
+}
+
+TEST(statistics, projection_2d_high_dimensions) {
+    constexpr uint32_t k = 16;
+    constexpr uint32_t N = k * k * 64;
+    const double expected_count = double(N) / double(k * k);
+    Generator<Scramble::Owen> gen(1000, 7);
+    std::vector<float> pt(gen.padded_dims());
+    std::vector<uint32_t> bins(k * k, 0);
+    for (uint32_t i = 0; i < N; ++i) {
+        gen.next(pt.data());
+        const uint32_t bx = std::min(uint32_t(pt[500] * k), k - 1);
+        const uint32_t by = std::min(uint32_t(pt[999] * k), k - 1);
+        ++bins[bx * k + by];
+    }
+    const uint32_t mn = *std::min_element(bins.begin(), bins.end());
+    const uint32_t mx = *std::max_element(bins.begin(), bins.end());
+    const double dev = std::max(double(mx) - expected_count,
+        expected_count - double(mn)) / expected_count;
+    CHECK(dev < 0.25,
+        "pair (500,999) min=%u max=%u exp=%.1f dev=%.1f%%",
+        mn, mx, expected_count, dev * 100);
 }
 
 TEST(statistics, qmc_convergence_product_integrand) {
