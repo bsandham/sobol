@@ -634,6 +634,70 @@ TEST(correctness, reset_reproduces_fresh_sequence) {
     check_reset_reproduces_fresh_sequence<Scramble::Owen>();
 }
 
+// LMS directions 16-31 are filled lazily on first use at index >= 2^16.
+// Crossing that boundary sequentially -- by every emission path, and from
+// two copies made before it (the copies share the deferred fill) -- must
+// match a fresh generator skipped straight to the same start.
+TEST(correctness, lms_generator_crosses_deferred_fill_boundary) {
+    constexpr uint32_t dims = 17, start = 65530, count = 20;
+    for (uint32_t seed : {42u, 0x9e3779b9u}) {
+        Generator<Scramble::LinearMatrixShift> reference(dims, seed);
+        reference.skip_to(start);
+        const std::size_t stride = reference.padded_dims();
+        std::vector<float> expected(count * stride);
+        for (uint32_t i = 0; i < count; ++i)
+            reference.next(expected.data() + i * stride);
+
+        auto check_padded = [&](const std::vector<float>& got, const char* path) {
+            CHECK(got == expected, "LMS boundary seed=%u path=%s", seed, path);
+        };
+
+        Generator<Scramble::LinearMatrixShift> by_next(dims, seed);
+        by_next.skip_to(start);
+        std::vector<float> got(count * stride);
+        for (uint32_t i = 0; i < count; ++i)
+            by_next.next(got.data() + i * stride);
+        check_padded(got, "next");
+        CHECK(by_next.index() == start + count, "next index %u", by_next.index());
+
+        Generator<Scramble::LinearMatrixShift> by_generate(dims, seed);
+        by_generate.skip_to(start);
+        by_generate.generate(count, got.data());
+        check_padded(got, "generate");
+
+        Generator<Scramble::LinearMatrixShift> by_packed(dims, seed);
+        by_packed.skip_to(start);
+        std::vector<float> packed(count * dims);
+        by_packed.generate_packed(count, packed.data());
+        bool packed_matches = true;
+        for (uint32_t i = 0; i < count; ++i)
+            packed_matches &= std::equal(packed.begin() + i * dims,
+                packed.begin() + (i + 1) * dims, expected.begin() + i * stride);
+        CHECK(packed_matches, "LMS boundary seed=%u path=generate_packed", seed);
+
+        Generator<Scramble::LinearMatrixShift> by_stream(dims, seed);
+        by_stream.skip_to(start);
+        std::vector<float> streamed;
+        streamed.reserve(count * stride);
+        by_stream.generate_stream(count, [&](const float* pt) {
+            streamed.insert(streamed.end(), pt, pt + stride);
+        });
+        check_padded(streamed, "generate_stream");
+
+        // Copy before the boundary: the first copy to cross triggers the
+        // shared upper-half fill, the second must see it completed.
+        Generator<Scramble::LinearMatrixShift> original(dims, seed);
+        original.skip_to(start);
+        Generator<Scramble::LinearMatrixShift> copy = original;
+        for (auto* gen : {&original, &copy}) {
+            for (uint32_t i = 0; i < count; ++i)
+                gen->next(got.data() + i * stride);
+            check_padded(got, "copy");
+            CHECK(gen->index() == start + count, "copy index %u", gen->index());
+        }
+    }
+}
+
 TEST(correctness, batch_generate_matches_sequential) {
     for (uint32_t dims : {8u, 16u, 32u}) {
         for (uint32_t start : {0u, 16u, 17u, 0xfffffff0u}) {
