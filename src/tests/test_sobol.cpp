@@ -230,6 +230,32 @@ TEST(correctness, lms_batch_preserves_seed_order_and_global_bits) {
     }
 }
 
+TEST(correctness, packed_lms_restricted_export_zeros_empty_and_rejection) {
+    // A restricted export (last_id < 65536) writes only delta[0..15]; the
+    // upper deltas must stay zero so consumers can rely on them being inert
+    // for every id the export claims to cover.
+    const std::array<uint64_t, 3> seeds{0, 42, ~0ULL};
+    for (unsigned dims : {1u, 17u, 252u}) {
+        const auto batch = detail::packed_lms(dims, seeds, 65535u);
+        for (const auto& pair : batch)
+            for (unsigned b = 16; b < 32; ++b)
+                CHECK(pair.delta[b] == 0, "restricted delta[%u] nonzero dims=%u", b, dims);
+    }
+    // An empty seed span is a valid batch of nothing.
+    const std::span<const uint64_t> no_seeds;
+    CHECK(detail::packed_lms(17, no_seeds, 65535u).empty(),
+          "empty seed span should give an empty batch");
+    CHECK(detail::packed_lms(17, no_seeds, ~0u).empty(),
+          "empty seed span should give an empty batch (full export)");
+    // Dimension validation matches PathNet: 0 and >1000 throw.
+    for (unsigned dims : {0u, 1001u}) {
+        bool rejected = false;
+        try { (void)detail::packed_lms(dims, seeds, 65535u); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        CHECK(rejected, "packed_lms dims=%u not rejected", dims);
+    }
+}
+
 TEST(concurrency, shared_lms_across_the_16_bit_boundary) {
     // Independent v0.4.0 words for the unpaired final dimension.
     const PathNet net(999, 0x123456789abcdef0ULL, Scramble::LinearMatrixShift);
