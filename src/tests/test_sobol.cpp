@@ -966,6 +966,40 @@ TEST(reproducibility, none_ignores_seed_and_digital_shift_seeds_differ) {
           "DigitalShift seeds 100 vs 200 produce identical output");
 }
 
+TEST(reproducibility, path_net_none_ignores_seed_and_shifted_seeds_differ) {
+    // Mirror the Generator seed contract for the path API: the seed must not
+    // leak into a None net (its shifts stay zero), and both shifted modes
+    // must actually use it. D=17 also covers the unpaired final dimension.
+    constexpr uint32_t D = 17;
+    const PathNet n1(D, uint64_t{100}, Scramble::None);
+    const PathNet n2(D, uint64_t{200}, Scramble::None);
+    const auto basis1 = n1.packed_basis();
+    const auto basis2 = n2.packed_basis();
+    CHECK(basis1.size() == basis2.size(), "None basis size depends on seed");
+    for (std::size_t i = 0; i < basis1.size(); ++i)
+        CHECK(std::memcmp(&basis1[i], &basis2[i], sizeof(PathBasis)) == 0,
+              "None seed leaked into packed_basis pair %zu", i);
+    PathNet::Cursor c1(n1), c2(n2);
+    for (uint32_t block : {0u, uint32_t(W), 65536u, 0x89abcde0u}) {
+        c1.seek_block(block & ~uint32_t(W - 1));
+        c2.seek_block(block & ~uint32_t(W - 1));
+        for (uint32_t d = 0; d < D; ++d)
+            for (std::size_t lane = 0; lane < W; ++lane)
+                CHECK(c1.words(d)[lane] == c2.words(d)[lane],
+                      "None seed leaked into cursor words block %u dim %u lane %zu",
+                      block, d, lane);
+    }
+    for (auto mode : {Scramble::DigitalShift, Scramble::LinearMatrixShift}) {
+        const auto shifted1 = PathNet(D, uint64_t{100}, mode).packed_basis();
+        const auto shifted2 = PathNet(D, uint64_t{200}, mode).packed_basis();
+        bool differs = false;
+        for (std::size_t i = 0; i < shifted1.size(); ++i)
+            if (std::memcmp(&shifted1[i], &shifted2[i], sizeof(PathBasis)) != 0)
+                differs = true;
+        CHECK(differs, "shifted PathNet seeds 100 vs 200 produce identical basis");
+    }
+}
+
 TEST(reproducibility, owen_streaming_matches_random_access) {
     alignas(64) float ra[W];
     // dim_start=0 plus later chunks: sample_owen offsets into the reversed
