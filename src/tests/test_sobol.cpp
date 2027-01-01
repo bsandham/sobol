@@ -279,6 +279,71 @@ TEST(concurrency, shared_lms_across_the_16_bit_boundary) {
     CHECK(ok.load(), "LMS changed across a high seek, block advance or export");
 }
 
+TEST(concurrency, shared_owen_sampler_and_disjoint_pathnet_blocks) {
+    // One const OwenSampler and one DigitalShift PathNet shared by every
+    // worker; each worker owns only its index range / cursor position.
+    constexpr unsigned workers = 4;
+    constexpr uint32_t indices_per_worker = 1024;
+    constexpr uint32_t dim_start = 3;
+    constexpr uint32_t seed = 0xC0FFEE;
+    const OwenSampler sampler(dim_start, seed);
+
+    std::vector<float> sampled(workers * indices_per_worker * W);
+    std::vector<std::thread> threads;
+    for (unsigned t = 0; t < workers; ++t) {
+        threads.emplace_back([&, t] {
+            alignas(64) float lanes[W];
+            for (uint32_t i = 0; i < indices_per_worker; ++i) {
+                const uint32_t n = t * indices_per_worker + i;
+                sampler(n).copy_to(lanes, stdx::element_aligned);
+                std::copy_n(lanes, W,
+                            sampled.data() + (t * indices_per_worker + i) * W);
+            }
+        });
+    }
+    for (auto& thread : threads) thread.join();
+    threads.clear();
+
+    unsigned mismatches = 0;
+    alignas(64) float lanes[W];
+    for (uint32_t n = 0; n < workers * indices_per_worker; ++n) {
+        sample_owen(n, dim_start, seed).copy_to(lanes, stdx::element_aligned);
+        for (unsigned lane = 0; lane < W; ++lane)
+            if (sampled[n * W + lane] != lanes[lane]) ++mismatches;
+    }
+    CHECK(mismatches == 0, "shared OwenSampler: %u mismatched lanes", mismatches);
+
+    constexpr uint32_t dims = 17;
+    constexpr unsigned blocks_per_worker = 32;
+    const PathNet net(dims, 0x123456789abcdef0ULL, Scramble::DigitalShift);
+    // Two dimensions per block: the first, and the unpaired last one.
+    std::vector<uint32_t> words(workers * blocks_per_worker * 2 * W);
+    for (unsigned t = 0; t < workers; ++t) {
+        threads.emplace_back([&, t] {
+            PathNet::Cursor cursor(net, t * blocks_per_worker * uint32_t(W));
+            for (unsigned b = 0; b < blocks_per_worker; ++b, cursor.advance_block()) {
+                auto* out = words.data() + ((t * blocks_per_worker + b) * 2) * W;
+                cursor.words(0).copy_to(out, stdx::element_aligned);
+                cursor.words(dims - 1).copy_to(out + W, stdx::element_aligned);
+            }
+        });
+    }
+    for (auto& thread : threads) thread.join();
+
+    mismatches = 0;
+    for (unsigned t = 0; t < workers; ++t) {
+        PathNet::Cursor cursor(net, t * blocks_per_worker * uint32_t(W));
+        for (unsigned b = 0; b < blocks_per_worker; ++b, cursor.advance_block()) {
+            const auto* got = words.data() + ((t * blocks_per_worker + b) * 2) * W;
+            for (unsigned lane = 0; lane < W; ++lane) {
+                if (got[lane] != cursor.words(0)[lane]) ++mismatches;
+                if (got[W + lane] != cursor.words(dims - 1)[lane]) ++mismatches;
+            }
+        }
+    }
+    CHECK(mismatches == 0, "disjoint PathNet blocks: %u mismatched words", mismatches);
+}
+
 TEST(correctness, path_blocks_across_seeks_and_wrap) {
     for (auto mode : {Scramble::None, Scramble::DigitalShift, Scramble::LinearMatrixShift}) {
         PathNet net(1000, 42, mode);
