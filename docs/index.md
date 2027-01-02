@@ -39,5 +39,5 @@ int main() {
 Bug reports and PRs are welcome — see [CONTRIBUTING.md](https://github.com/bsandham/sobol/blob/main/CONTRIBUTING.md)
 and the [issue tracker](https://github.com/bsandham/sobol/issues).
 
-Licensed under [MIT](https://github.com/bsandham/sobol/blob/main/LICENSE). The direction numbers are
+Licensed under [Apache 2.0](https://github.com/bsandham/sobol/blob/main/LICENSE), with attribution in [NOTICE](https://github.com/bsandham/sobol/blob/main/NOTICE). The direction numbers are
 Joe & Kuo's, BSD 3-clause.

@@ -1,0 +1,5 @@
+sobol
+Copyright 2027 Ben Sandham
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+Direction numbers: Joe & Kuo, BSD 3-clause (see src/sobol/direction_numbers.hpp).

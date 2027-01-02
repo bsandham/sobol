@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/bsandham/sobol/actions/workflows/ci.yml/badge.svg)](https://github.com/bsandham/sobol/actions/workflows/ci.yml)
 [![Docs](https://github.com/bsandham/sobol/actions/workflows/docs.yml/badge.svg)](https://bsandham.github.io/sobol/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 Header-only Sobol sequence generator for quasi-Monte Carlo, written in C++23 with
 `std::experimental::simd`. Up to **1000 dimensions** (Joe–Kuo 6.21201) and 2³² points,
@@ -138,4 +138,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [Run the benchmarks](docs/how-to/run-
 
 ## License
 
-[MIT](LICENSE). Direction numbers: Joe & Kuo, BSD 3-clause (see `src/sobol/direction_numbers.hpp`).
+[Apache 2.0](LICENSE), with attribution in [NOTICE](NOTICE). Direction numbers: Joe & Kuo, BSD 3-clause (see `src/sobol/direction_numbers.hpp`).
