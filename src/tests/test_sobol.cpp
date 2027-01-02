@@ -1246,6 +1246,27 @@ TEST(statistics, kolmogorov_smirnov_marginals_digital_shift) {
         D, worst, 1.628 / std::sqrt(double(N)));
 }
 
+TEST(statistics, kolmogorov_smirnov_marginals_linear_matrix_shift) {
+    constexpr uint32_t N = 1u << 14, D = 16;
+    Generator<Scramble::LinearMatrixShift> gen(D, 42);
+    std::vector<float> pt(gen.padded_dims());
+    std::vector<std::vector<float>> cols(D);
+    for (auto& c : cols) c.reserve(N);
+    for (uint32_t i = 0; i < N; ++i) {
+        gen.next(pt.data());
+        for (uint32_t d = 0; d < D; ++d) cols[d].push_back(pt[d]);
+    }
+    double worst = 0;
+    for (uint32_t d = 0; d < D; ++d) {
+        double k = ks_stat(cols[d]);
+        worst = std::max(worst, k);
+        CHECK(k < 0.005, "dim %u KS=%.5f", d, k);
+    }
+    std::printf("      [info] worst LinearMatrixShift marginal KS over %u dims "
+        "= %.6f (MC 99%% crit ~ %.4f)\n",
+        D, worst, 1.628 / std::sqrt(double(N)));
+}
+
 TEST(statistics, projection_2d_stratification) {
     constexpr uint32_t k = 16;
     constexpr uint32_t N = k * k * 64;
